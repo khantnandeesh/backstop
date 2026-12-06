@@ -30,7 +30,7 @@ export async function runBuyer({ symbol = "HBAR/USD", side = "put", notional = 5
   const q = acc.quote;
   const vault = new ethers.Contract(acc.payTo, vaultArtifact().abi, wallet);
 
-  // 1. Is the quote really signed by the vault's underwriter key?
+  // 1. Is the quote signed by the vault's underwriter key?
   const tuple = { ...q, notional: BigInt(q.notional), premium: BigInt(q.premium), maxPayout: BigInt(q.maxPayout), strike: BigInt(q.strike), duration: BigInt(q.duration), validUntil: BigInt(q.validUntil), nonce: BigInt(q.nonce) };
   const signer = ethers.verifyMessage(ethers.getBytes(quoteDigest(acc.payTo, tuple)), acc.signature);
   const [onchainUnderwriter, free] = await Promise.all([vault.underwriter(), vault.freeCollateral()]);
@@ -38,7 +38,7 @@ export async function runBuyer({ symbol = "HBAR/USD", side = "put", notional = 5
     say("reject", `Quote signer ${signer} is not the vault's underwriter. Walking away.`);
     return { bought: false, reason: "bad signer" };
   }
-  // 2. Can the vault actually pay? Counterparty check on-chain, not on trust.
+  // 2. Can the vault pay? Read its balance and locked collateral on-chain.
   if (free < tuple.maxPayout) {
     say("reject", `Vault has ${fromUnits(free).toFixed(2)} free collateral, less than the ${fromUnits(tuple.maxPayout)} max payout. Walking away.`);
     return { bought: false, reason: "undercollateralised" };

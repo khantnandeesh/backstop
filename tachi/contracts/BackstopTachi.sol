@@ -24,7 +24,7 @@ interface IERC20 {
 }
 
 /// @notice Test settlement token. 8 decimals, so 1 unit = 1 sat and 1e8 units = 1 BTC.
-///         It is NOT bridged bitcoin and has no value; the whole supply is minted to the deployer.
+///         It is not bridged bitcoin and has no value; the whole supply is minted to the deployer.
 contract TestSats is IERC20 {
     string public constant name = "Backstop Test BTC";
     string public constant symbol = "bBTC";

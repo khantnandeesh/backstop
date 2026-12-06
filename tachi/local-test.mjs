@@ -1,5 +1,5 @@
 // Offline test of the same contracts and agent code on an in-process EVM (ganache, Shanghai build).
-// It proves the flow logic; it does not prove anything about Tachi's transaction layer.
+// It tests the flow logic only. Tachi's transaction layer is not exercised here.
 //   EVM_VERSION=shanghai node compile.mjs && node local-test.mjs
 import assert from "node:assert";
 import fs from "node:fs";

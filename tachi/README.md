@@ -4,7 +4,7 @@ The Backstop cover market, ported to Tachi: an underwriter agent sells short-dat
 
 ## Status
 
-**Not deployed yet.** The code is complete and the agent flow passes an offline test, but nothing is on Tachi Signet until the underwriter account holds sats, and the only source of signet coins needs a person (sign-in and a post on X). After that one step, `npm run all` funds, deploys and runs the trade, and `node status.mjs` prints the addresses and transaction links to paste here.
+Not deployed yet. The code is complete and the agent flow passes an offline test, but nothing is on Tachi Signet until the underwriter account holds sats, and the only source of signet coins needs a person (sign-in and a post on X). After that one step, `npm run all` funds, deploys and runs the trade, and `node status.mjs` prints the addresses and transaction links to paste here.
 
 | | |
 | --- | --- |
@@ -17,10 +17,10 @@ The Backstop cover market, ported to Tachi: an underwriter agent sells short-dat
 
 ## What is different from the Hedera version
 
-- **No native value in contracts.** On Tachi every balance reads zero inside the EVM and any call that sends value fails, so `msg.value` cannot carry a premium. `contracts/BackstopTachi.sol` is the same vault with the money moved to an ERC-20: `BackstopVaultBTC` pulls the premium with `transferFrom` and pays claims with `transfer`. The settlement token `TestSats` (bBTC, 8 decimals, 1 unit = 1 sat) is a test token minted by the deployer. It is not bridged bitcoin. Real signet sats are only used for gas.
-- **Operator-reported price feed.** There is no Chainlink or other oracle on Tachi. `ReportedFeed` has the Chainlink read interface, but one key, the reporter, sets the price. `oracle.mjs` pushes the Coinbase BTC/USD spot price to it. In this demo the reporter is the underwriter's key, so the party that pays claims also reports the settlement price.
-- **Transactions go through the Tachi SDK.** An agent is an x-only secp256k1 key. It owns VTXOs, signs with Schnorr, and each EVM transaction spends VTXOs to cover `gasLimit × gasPrice / 1000` sats. One transaction may use at most 1,000,000 gas; the vault deploy uses about 941,000, which is why its stored `Policy` is leaner than on Hedera and it reverts with custom errors.
-- **Pricing.** The keeper reports the live price right before it settles, so cover is priced on the live price path (Black-Scholes on realised volatility from `../src/pricing.mjs`), not on feed staleness.
+- No native value in contracts. On Tachi every balance reads zero inside the EVM and any call that sends value fails, so `msg.value` cannot carry a premium. `contracts/BackstopTachi.sol` is the same vault with the money moved to an ERC-20: `BackstopVaultBTC` pulls the premium with `transferFrom` and pays claims with `transfer`. The settlement token `TestSats` (bBTC, 8 decimals, 1 unit = 1 sat) is a test token minted by the deployer. It is not bridged bitcoin. Real signet sats are only used for gas.
+- Operator-reported price feed. There is no Chainlink or other oracle on Tachi. `ReportedFeed` has the Chainlink read interface, but one key, the reporter, sets the price. `oracle.mjs` pushes the Coinbase BTC/USD spot price to it. In this demo the reporter is the underwriter's key, so the party that pays claims also reports the settlement price.
+- Transactions go through the Tachi SDK. An agent is an x-only secp256k1 key. It owns VTXOs, signs with Schnorr, and each EVM transaction spends VTXOs to cover `gasLimit × gasPrice / 1000` sats. One transaction may use at most 1,000,000 gas; the vault deploy uses about 941,000, which is why its stored `Policy` is leaner than on Hedera and it reverts with custom errors.
+- Pricing. The keeper reports the live price right before it settles, so cover is priced on the live price path (Black-Scholes on realised volatility from `../src/pricing.mjs`), not on feed staleness.
 
 ## The flow (`flow.mjs`)
 

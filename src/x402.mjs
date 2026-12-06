@@ -4,7 +4,7 @@
 // Buyer   : buyRiskFeed({ url, symbol, key }) -> { data, payment: { transactionId, amount, ... } }
 //
 // Protocol: x402 v2, scheme "exact", network "hedera:testnet", asset 0.0.0 (HBAR, amount in tinybars).
-// The buyer only SIGNS a TransferTransaction (buyer -> underwriter) whose fee payer is the facilitator;
+// The buyer only signs a TransferTransaction (buyer -> underwriter) whose fee payer is the facilitator;
 // the facilitator co-signs, submits it to Hedera and reports the transaction id. No gRPC from this process.
 import "dotenv/config";
 import { ethers } from "ethers";

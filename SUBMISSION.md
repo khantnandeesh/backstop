@@ -66,7 +66,7 @@ Against the track's requirements: an AI agent decides on and executes a DeFi act
 - The Chainlink feeds on testnet update on a 0.5% deviation, which in quiet markets means every 10 to 25 minutes. This project is built on that lag. A line about it in the docs would help anyone who settles on those feeds.
 
 ## Demo video
-The picture comes from `video/demo.mjs`: one real-time take of the live testnet dashboard. A team member recorded the voice-over separately and it was laid over the clip, with short labels on screen for each step. See `video/README.md`.
+The picture comes from `video/demo.mjs`: one real-time take of the live testnet dashboard. A team member recorded the voice-over separately and it was laid over the clip. The caption text from the take is covered, so the voice does the explaining. See `video/README.md`.
 
 Checks against the event's video rules, as read on the event's details page:
 

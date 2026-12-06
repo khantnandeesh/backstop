@@ -1,7 +1,7 @@
 // Optional LLM judgement layer for both agents.
 // Provider: Claude (official SDK) when ANTHROPIC_API_KEY is set, otherwise Gemini (REST): through
 // the Gemini API when GEMINI_API_KEY is set, or through Vertex AI when GOOGLE_APPLICATION_CREDENTIALS
-// points at a service-account key file. The model never gets the last word on safety: hard guardrails
+// points at a service-account key file. The model cannot override a limit: hard guardrails
 // run before it, and its output is clamped to fixed bounds. With no key the agents run on rules alone.
 import crypto from "node:crypto";
 import fs from "node:fs";

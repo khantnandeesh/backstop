@@ -136,11 +136,11 @@ export async function runBuyer(chain, buyer, url, { side, notional, durationSec,
   const tuple = { ...q, notional: BigInt(q.notional), premium: BigInt(q.premium), maxPayout: BigInt(q.maxPayout), strike: BigInt(q.strike), duration: BigInt(q.duration), validUntil: BigInt(q.validUntil), nonce: BigInt(q.nonce) };
   const vault = acc.payTo;
 
-  // 1. Is the quote really signed by the vault's underwriter key, and for me?
+  // 1. Is the quote signed by the vault's underwriter key, and for me?
   const signer = ethers.verifyMessage(ethers.getBytes(quoteDigest(vault, tuple, chain.chainId)), acc.signature);
   const [onchainUnderwriter, token, locked] = await Promise.all([chain.read("BackstopVaultBTC", vault, "underwriter"), chain.read("BackstopVaultBTC", vault, "token"), chain.read("BackstopVaultBTC", vault, "locked")]);
   if (signer.toLowerCase() !== onchainUnderwriter.toLowerCase() || tuple.buyer.toLowerCase() !== buyer.address.toLowerCase()) return (log("buyer", `Quote signer ${signer} is not the vault's underwriter ${onchainUnderwriter}. Walking away.`), { bought: false, reason: "bad signer" });
-  // 2. Can the vault actually pay? Read the collateral on-chain.
+  // 2. Can the vault pay? Read the collateral on-chain.
   const free = (await chain.read("TestSats", token, "balanceOf", [vault])) - locked;
   if (free < tuple.maxPayout) return (log("buyer", `Vault has ${sats(free)} free collateral, less than the ${sats(tuple.maxPayout)} max payout. Walking away.`), { bought: false, reason: "undercollateralised" });
   // 3. Is the price fair by my own numbers?

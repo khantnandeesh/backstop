@@ -1,5 +1,6 @@
 // Records the picture for the demo video: one continuous, real-time take of the live dashboard.
-// Nothing is sped up and no waits are cut. The captions are the script to read aloud.
+// Nothing is sped up and no waits are cut. The captions pace each scene; the submitted video covers
+// them and carries a separately recorded voice-over (see README.md).
 //
 //   WEB_URL=http://localhost:4020 node video/demo.mjs
 //
@@ -97,7 +98,7 @@ await c.zoom(null, 1);
 
 // 1. A normal purchase.
 // The "Hedge a fall" preset strikes at the live price. When the market has run ahead of the feed, that
-// cover is already deep in the money against the stale answer and the underwriter rightly refuses it as a
+// cover is already deep in the money against the stale answer and the underwriter refuses it as a
 // snipe. So this request strikes about 15 bps above the feed's last answer: a little in the money, and
 // quotable. The strike field moves in steps of 0.1%.
 const { price: live, oracle } = (await state()).market;

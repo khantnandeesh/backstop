@@ -106,7 +106,7 @@ app.use(express.json());
 app.use(express.static(new URL("../web", import.meta.url).pathname));
 // The hosted, backend-free dashboard (web/chain.mjs) prices requests with the same module the agents use.
 app.get("/pricing.mjs", (_, res) => res.sendFile(new URL("./pricing.mjs", import.meta.url).pathname));
-// Paid risk feed for other agents: genuine x402 on Hedera, settled in HBAR through a facilitator.
+// Paid risk feed for other agents: x402 on Hedera, settled in HBAR through a facilitator.
 if (IS_HEDERA) mountRiskFeed(app, { log });
 
 // Quote endpoint. 402 = here is a signed offer, pay it on-chain to open the policy.

@@ -2,7 +2,7 @@
 
 `demo.mjs` records the picture for the demo video: one continuous, real-time take of the live dashboard on Hedera testnet. It presses the same buttons a person would, waits for the agents and the chain, and shows a caption for each step. Nothing is sped up and no waits are cut.
 
-A team member recorded the voice-over. For the submitted video the recording was cut into its lines, each line was placed at its step with FFmpeg, and the caption bar was replaced with a short label per step.
+A team member recorded the voice-over. For the submitted video the recording was cut into its lines, each line was placed at its step with FFmpeg, and the caption text was covered, so the picture carries no captions.
 
 ## Record it
 
