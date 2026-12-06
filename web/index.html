@@ -370,7 +370,7 @@ td:last-child,th:last-child{padding-right:16px}
 
   <div class="col col-r">
     <section class="panel">
-      <div class="p-h"><h2>Run buyer agent</h2><span class="meta" id="ctl-meta"></span></div>
+      <div class="p-h"><h2 id="ctl-title">Run buyer agent</h2><span class="meta" id="ctl-meta"></span></div>
       <form class="ctl" id="run-form" autocomplete="off">
         <div class="ctl-row r1">
           <div class="fld"><span>Side</span>
@@ -414,11 +414,14 @@ td:last-child,th:last-child{padding-right:16px}
 (function () {
   'use strict';
 
-  var POLL_MS = 2000;
+  var POLL_MS = 2000;            // with the agent server
+  var POLL_CHAIN_MS = 12000;     // hosted page, reading public Hedera endpoints
   var DASH = '—';
   var DOT = '  ·  ';
   var NBSP = ' ';
   var SNIPE_HINT = 'Snipe: asks for cover that is already in the money against the stale on-chain price. Expected: decline.';
+  var CHAIN_HINT = 'This page has no backend. It reads the vault, the Chainlink feeds and the audit topic from Hedera testnet. ' +
+    'Fill in a request to see what the underwriter\'s guardrails and pricing model answer on live data. Nothing is signed or paid here.';
 
   var state = {};
   var selSymbol = null;      // market picked in the chart header; null = server default
@@ -430,6 +433,7 @@ td:last-child,th:last-child{padding-right:16px}
   var pollAgain = false;
   var pollTimer = null;
   var posting = false;
+  var chain = null;          // chain.mjs, loaded when the page is hosted without the agent server
 
   function $(id) { return document.getElementById(id); }
   function num(v) {
@@ -1026,7 +1030,7 @@ td:last-child,th:last-child{padding-right:16px}
     $('ag-by').title = by.address ? String(by.address) : '';
     setText('ag-uw-b', num(uw.balance) !== null ? fmtAmt(uw.balance) + ' ' + u : NBSP);
     setText('ag-by-b', num(by.balance) !== null ? fmtAmt(by.balance) + ' ' + u : NBSP);
-    setText('ctl-meta', num(by.balance) !== null ? 'Buyer wallet ' + fmtAmt(by.balance) + ' ' + u : '');
+    setText('ctl-meta', chain ? 'Preview, no transaction' : num(by.balance) !== null ? 'Buyer wallet ' + fmtAmt(by.balance) + ' ' + u : '');
   }
 
   function renderAudit() {
@@ -1079,8 +1083,8 @@ td:last-child,th:last-child{padding-right:16px}
   function renderConn() {
     var el = $('conn'), age = Date.now() - lastOk, cls, text;
     if (!everOk) { cls = 'chip'; text = 'Connecting'; }
-    else if (age < 6500) { cls = 'chip conn-live'; text = 'Live'; }
-    else if (age < 20000) { cls = 'chip conn-stale'; text = 'Reconnecting'; }
+    else if (age < 3 * pollMs() + 500) { cls = 'chip conn-live'; text = 'Live'; }
+    else if (age < 10 * pollMs()) { cls = 'chip conn-stale'; text = 'Reconnecting'; }
     else { cls = 'chip conn-down'; text = 'Offline, retrying'; }
     if (el.className !== cls) el.className = cls;
     setText('conn-t', text);
@@ -1088,7 +1092,7 @@ td:last-child,th:last-child{padding-right:16px}
   function renderButton() {
     var btn = $('run-btn'), busy = !!state.busy, off = busy || posting;
     btn.disabled = off;
-    setText('run-btn', posting ? 'Sending…' : busy ? 'Agents working…' : 'Run buyer agent');
+    setText('run-btn', chain ? 'Preview quote' : posting ? 'Sending…' : busy ? 'Agents working…' : 'Run buyer agent');
     var pre = document.querySelectorAll('#presets button');
     for (var i = 0; i < pre.length; i++) pre[i].disabled = off;
   }
@@ -1107,13 +1111,42 @@ td:last-child,th:last-child{padding-right:16px}
     }
   }
 
+  function pollMs() { return chain ? POLL_CHAIN_MS : POLL_MS; }
+  /* State comes from the agent server. Where there is none (the hosted page), read it from Hedera instead. */
+  function readState(want) {
+    if (chain) return chain.readState(want);
+    return fetch('/api/state' + (want ? '?symbol=' + encodeURIComponent(want) : ''), { cache: 'no-store', headers: { Accept: 'application/json' } })
+      .then(function (r) {
+        var isJson = /json/i.test(r.headers.get('content-type') || '');
+        if (r.status === 404 || (r.ok && !isJson)) {
+          return import('./chain.mjs').then(function (m) {
+            chain = m;
+            setText('ctl-title', 'Price a cover');
+            showMsg(CHAIN_HINT, false);
+            return chain.readState(want);
+          });
+        }
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      });
+  }
+  /* Hosted page: answer the request with the underwriter's guardrails and model, in the browser. */
+  function previewRun(req) {
+    var a = chain.preview(req), u = unit();
+    if (!a.ok) { showMsg('The underwriter would decline: ' + a.reason + '.', false); return; }
+    showMsg('The underwriter\'s model would quote ' + a.premium.toFixed(4) + ' ' + u + ' (' + (a.rate * 1e4).toFixed(1) + ' bps) for ' +
+      (a.isPut ? 'put' : 'call') + ' cover on ' + a.notional + ' ' + u + ' (' + req.symbol + ', ' + a.duration + 's): fair value ' +
+      (a.fv.fair * 1e4).toFixed(1) + ' bps, ' + (a.fv.pUpdate * 100).toFixed(1) + '% chance the feed updates before expiry, loading x' +
+      a.loading.toFixed(2) + ', max payout ' + a.maxPayout.toFixed(2) + ' ' + u + '. Preview only: when the agents run, the AI risk officer ' +
+      'reviews this price before the quote is signed.', false);
+  }
+
   function poll() {
     if (polling) { pollAgain = true; return; }
     polling = true;
     clearTimeout(pollTimer);
     var want = selSymbol;
-    fetch('/api/state' + (want ? '?symbol=' + encodeURIComponent(want) : ''), { cache: 'no-store', headers: { Accept: 'application/json' } })
-      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    readState(want)
       .then(function (s) {
         if (want !== selSymbol) { pollAgain = true; return; }   // market changed mid-flight
         if (s && typeof s === 'object' && !Array.isArray(s)) {
@@ -1127,7 +1160,7 @@ td:last-child,th:last-child{padding-right:16px}
       .then(function () {
         polling = false;
         if (pollAgain) { pollAgain = false; poll(); }
-        else pollTimer = setTimeout(poll, POLL_MS);
+        else pollTimer = setTimeout(poll, pollMs());
       });
   }
   function pollNow() {
@@ -1146,6 +1179,7 @@ td:last-child,th:last-child{padding-right:16px}
     if (!(strikePct > 0) || !isFinite(strikePct)) { showMsg('Strike must be a positive percentage of the live price.', true); return; }
     var payload = { side: side, notional: notional, durationSec: durationSec, strikePct: strikePct };
     if (symbol) payload.symbol = symbol;
+    if (chain) { previewRun(payload); return; }
     posting = true;
     renderButton();
     showMsg('Buyer agent is requesting ' + side + ' cover' + (symbol ? ' on ' + symbol : '') + ': ' + fmtAmt(notional) + ' ' + unit() +
