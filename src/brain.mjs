@@ -1,15 +1,20 @@
 // Optional LLM judgement layer for both agents.
-// Provider: Claude (official SDK) when ANTHROPIC_API_KEY is set, otherwise Gemini (REST) when
-// GEMINI_API_KEY is set. The model never gets the last word on safety: hard guardrails run
-// before it, and its output is clamped to fixed bounds. With no key the agents run on rules alone.
+// Provider: Claude (official SDK) when ANTHROPIC_API_KEY is set, otherwise Gemini (REST): through
+// the Gemini API when GEMINI_API_KEY is set, or through Vertex AI when GOOGLE_APPLICATION_CREDENTIALS
+// points at a service-account key file. The model never gets the last word on safety: hard guardrails
+// run before it, and its output is clamped to fixed bounds. With no key the agents run on rules alone.
+import crypto from "node:crypto";
+import fs from "node:fs";
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 
 const MODEL = process.env.BACKSTOP_MODEL || "claude-opus-5-5";
-const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-flash-latest";
+const VERTEX_KEY_FILE = process.env.GEMINI_API_KEY ? null : process.env.GOOGLE_APPLICATION_CREDENTIALS || null;
+const VERTEX_LOCATION = process.env.VERTEX_LOCATION || "us-central1";
+const GEMINI_MODEL = process.env.GEMINI_MODEL || (VERTEX_KEY_FILE ? "gemini-2.5-flash" : "gemini-flash-latest");
 export const llmProvider = () =>
-  process.env.BACKSTOP_NO_LLM ? null : process.env.ANTHROPIC_API_KEY ? "claude" : process.env.GEMINI_API_KEY ? "gemini" : null;
+  process.env.BACKSTOP_NO_LLM ? null : process.env.ANTHROPIC_API_KEY ? "claude" : process.env.GEMINI_API_KEY || VERTEX_KEY_FILE ? "gemini" : null;
 export const llmEnabled = () => llmProvider() !== null;
 export const llmName = () => ({ claude: `Claude (${MODEL})`, gemini: `Gemini (${GEMINI_MODEL})` })[llmProvider()] || null;
 export const LOADING_BOUNDS = [-0.1, 0.5];
@@ -40,15 +45,58 @@ function geminiSchema(node) {
   return out;
 }
 
-async function decideWithGemini(system, facts, schema) {
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`, {
+// Vertex AI takes a short-lived OAuth token, minted from the service-account key with a signed JWT.
+let vertex;
+async function vertexAccess() {
+  vertex ||= { account: JSON.parse(fs.readFileSync(VERTEX_KEY_FILE, "utf8")), token: null, expires: 0 };
+  const now = Math.floor(Date.now() / 1000);
+  if (vertex.token && vertex.expires - 120 > now) return vertex;
+  const { account } = vertex;
+  const part = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
+  const claims = { iss: account.client_email, scope: "https://www.googleapis.com/auth/cloud-platform", aud: account.token_uri, iat: now, exp: now + 3600 };
+  const unsigned = `${part({ alg: "RS256", typ: "JWT" })}.${part(claims)}`;
+  const assertion = `${unsigned}.${crypto.sign("RSA-SHA256", Buffer.from(unsigned), account.private_key).toString("base64url")}`;
+  const res = await fetch(account.token_uri, {
     method: "POST",
-    headers: { "content-type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY },
+    signal: AbortSignal.timeout(15_000),
+    body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion }),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok || !body.access_token) throw new Error(`Google sign-in ${res.status}: ${body.error_description || body.error || "no token"}`);
+  vertex.token = body.access_token;
+  vertex.expires = now + (body.expires_in || 3600);
+  return vertex;
+}
+
+async function geminiEndpoint() {
+  if (!VERTEX_KEY_FILE)
+    return {
+      url: `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
+      auth: { "x-goog-api-key": process.env.GEMINI_API_KEY },
+    };
+  const { account, token } = await vertexAccess();
+  const host = `https://${VERTEX_LOCATION}-aiplatform.googleapis.com/v1`;
+  return {
+    url: `${host}/projects/${account.project_id}/locations/${VERTEX_LOCATION}/publishers/google/models/${GEMINI_MODEL}:generateContent`,
+    auth: { authorization: `Bearer ${token}` },
+  };
+}
+
+async function decideWithGemini(system, facts, schema) {
+  const { url, auth } = await geminiEndpoint();
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "content-type": "application/json", ...auth },
     signal: AbortSignal.timeout(40_000),
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: system }] },
       contents: [{ role: "user", parts: [{ text: JSON.stringify(facts, null, 1) }] }],
-      generationConfig: { responseMimeType: "application/json", responseSchema: geminiSchema(z.toJSONSchema(schema)) },
+      generationConfig: {
+        responseMimeType: "application/json",
+        responseSchema: geminiSchema(z.toJSONSchema(schema)),
+        // Optional cap on the model's hidden reasoning tokens, to trade depth for speed.
+        ...(process.env.GEMINI_THINKING_BUDGET ? { thinkingConfig: { thinkingBudget: Number(process.env.GEMINI_THINKING_BUDGET) } } : {}),
+      },
     }),
   });
   const body = await res.json().catch(() => ({}));
