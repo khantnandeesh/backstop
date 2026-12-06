@@ -1,19 +1,24 @@
-// Optional LLM judgement layer for both agents (Claude, via the official SDK).
-// The model never gets the last word on safety: hard guardrails run before it, and its
-// output is clamped to fixed bounds. With no ANTHROPIC_API_KEY the agents run on rules alone.
+// Optional LLM judgement layer for both agents.
+// Provider: Claude (official SDK) when ANTHROPIC_API_KEY is set, otherwise Gemini (REST) when
+// GEMINI_API_KEY is set. The model never gets the last word on safety: hard guardrails run
+// before it, and its output is clamped to fixed bounds. With no key the agents run on rules alone.
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 
 const MODEL = process.env.BACKSTOP_MODEL || "claude-opus-5-5";
-export const llmEnabled = () => Boolean(process.env.ANTHROPIC_API_KEY) && !process.env.BACKSTOP_NO_LLM;
+const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-flash-latest";
+export const llmProvider = () =>
+  process.env.BACKSTOP_NO_LLM ? null : process.env.ANTHROPIC_API_KEY ? "claude" : process.env.GEMINI_API_KEY ? "gemini" : null;
+export const llmEnabled = () => llmProvider() !== null;
+export const llmName = () => ({ claude: `Claude (${MODEL})`, gemini: `Gemini (${GEMINI_MODEL})` })[llmProvider()] || null;
 export const LOADING_BOUNDS = [-0.1, 0.5];
 
 let client;
 const getClient = () =>
   (client ||= new Anthropic({ baseURL: process.env.BACKSTOP_ANTHROPIC_BASE_URL || "https://api.anthropic.com", timeout: 40_000, maxRetries: 1 }));
 
-async function decide(system, facts, schema) {
+async function decideWithClaude(system, facts, schema) {
   const response = await getClient().messages.parse({
     model: MODEL,
     max_tokens: 4000,
@@ -24,6 +29,36 @@ async function decide(system, facts, schema) {
   if (response.stop_reason === "refusal" || !response.parsed_output) throw new Error(`no decision (stop_reason ${response.stop_reason})`);
   return response.parsed_output;
 }
+
+// Gemini's schema dialect is a subset of JSON Schema: drop the keys it rejects.
+function geminiSchema(node) {
+  if (Array.isArray(node)) return node.map(geminiSchema);
+  if (!node || typeof node !== "object") return node;
+  const out = {};
+  for (const [k, v] of Object.entries(node)) if (k !== "additionalProperties" && k !== "$schema") out[k] = geminiSchema(v);
+  if (out.enum && !out.type) out.type = "string";
+  return out;
+}
+
+async function decideWithGemini(system, facts, schema) {
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY },
+    signal: AbortSignal.timeout(40_000),
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: system }] },
+      contents: [{ role: "user", parts: [{ text: JSON.stringify(facts, null, 1) }] }],
+      generationConfig: { responseMimeType: "application/json", responseSchema: geminiSchema(z.toJSONSchema(schema)) },
+    }),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(`Gemini ${res.status}: ${body.error?.message || "request failed"}`);
+  const text = body.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("");
+  if (!text) throw new Error(`no decision (finishReason ${body.candidates?.[0]?.finishReason})`);
+  return schema.parse(JSON.parse(text));
+}
+
+const decide = (system, facts, schema) => (llmProvider() === "claude" ? decideWithClaude : decideWithGemini)(system, facts, schema);
 
 const UNDERWRITER_SYSTEM = `You are the risk officer of an autonomous insurance desk that sells short-dated price cover to other AI agents on Hedera.
 

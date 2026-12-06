@@ -11,7 +11,8 @@
     "deploy": "node deploy.mjs",
     "oracle": "node oracle.mjs",
     "flow": "node flow.mjs",
-    "local": "node local-test.mjs"
+    "local": "EVM_VERSION=shanghai node compile.mjs && node local-test.mjs",
+    "all": "node fund.mjs && node deploy.mjs && node flow.mjs"
   },
   "dependencies": {
     "@noble/curves": "^2.4.0",

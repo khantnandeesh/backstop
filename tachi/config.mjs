@@ -63,6 +63,11 @@ export function agentFromKey(privHex) {
     address: wallet.address, // msg.sender inside the EVM
     wallet, // ECDSA signer for off-chain quote signatures
     schnorrSign: (digest) => schnorr.sign(digest, priv),
+    // 64-byte low-S ECDSA (r || s), for the Bitcoin L1 funding transaction (P2WPKH input)
+    ecdsaSign: (digest) => {
+      const sig = wallet.signingKey.sign(digest);
+      return Buffer.concat([ethers.getBytes(sig.r), ethers.getBytes(sig.s)]);
+    },
   };
 }
 export function loadAgents() {
@@ -90,6 +95,17 @@ export async function spendable(pubKey) {
 }
 
 // ---- EVM ----------------------------------------------------------------------------------
+/** evmCall with a short back-off: the endpoint is rate limited to about 60 calls a minute per IP. */
+async function evmCall(req) {
+  for (let i = 0; ; i++) {
+    try {
+      return await client.evmCall(req);
+    } catch (e) {
+      if (i >= 5 || !/429|rate|timed out|50[234]/i.test(e.message)) throw e;
+      await sleep(5000);
+    }
+  }
+}
 async function waitForReceipt(hash, seconds = 120) {
   for (let i = 0; i < seconds; i++) {
     try {
@@ -108,12 +124,16 @@ async function waitForReceipt(hash, seconds = 120) {
  */
 export async function sendEvm(agent, build, label = "") {
   const isDeploy = "initCode" in build;
-  const sim = await client.evmCall(isDeploy ? { from: agent.address, data: build.initCode } : { from: agent.address, to: build.to, data: build.data });
+  const sim = await evmCall(isDeploy ? { from: agent.address, data: build.initCode } : { from: agent.address, to: build.to, data: build.data });
   if (sim.status !== 1) throw new Error(`${label} simulation failed: ${sim.error || ""} ${decodeRevert(sim.return_data)}`);
   let gasLimit = BigInt(Math.ceil(sim.gas_used * 1.2));
   if (gasLimit > MAX_GAS_PER_EVM_CALL) gasLimit = MAX_GAS_PER_EVM_CALL;
   const fee = maxGasFeeSats({ gasLimit, gasPrice: 1n });
-  const { ids, total } = await spendable(agent.pubKey);
+  let { ids, total } = await spendable(agent.pubKey);
+  for (let i = 0; i < 5 && total <= fee; i++) {
+    await sleep(2000); // change and refund VTXOs of the previous transaction may take a block to show up
+    ({ ids, total } = await spendable(agent.pubKey));
+  }
   if (total <= fee) throw new Error(`${label}: ${agent.address} holds ${total} sats, needs more than ${fee} for gas`);
   const common = { inputs: ids, outputs: [{ owner: agent.pubKey, amount: total - fee }], pubKey: agent.pubKey, nonce: await client.getEvmNonce(agent.pubKey), gasLimit, gasPrice: 1n };
   const tx = await signEVMTx(isDeploy ? buildDeployTx({ ...common, initCode: build.initCode }) : buildCallTx({ ...common, to: build.to, data: build.data }), agent.schnorrSign);
@@ -137,7 +157,7 @@ export const callContract = (agent, name, to, fn, args = [], label = fn) => send
 /** Free read against committed state (like eth_call). Rate limited to about 60 a minute per IP. */
 export async function read(name, to, fn, args = [], from) {
   const i = iface(name);
-  const res = await client.evmCall({ ...(from ? { from } : {}), to, data: i.encodeFunctionData(fn, args) });
+  const res = await evmCall({ ...(from ? { from } : {}), to, data: i.encodeFunctionData(fn, args) });
   if (res.status !== 1) throw new Error(`${fn} reverted: ${res.error || ""} ${decodeRevert(res.return_data)}`);
   const out = i.decodeFunctionResult(fn, res.return_data);
   return out.length === 1 ? out[0] : out;
@@ -158,8 +178,8 @@ export function decodeRevert(data) {
 // ---- quotes (same shape as the Hedera vault) ------------------------------------------------
 export const QUOTE_TUPLE =
   "tuple(address buyer,address feed,bool isPut,uint256 notional,uint256 premium,uint256 maxPayout,int256 strike,uint64 duration,uint64 validUntil,uint256 nonce,bytes32 rationale)";
-export function quoteDigest(vault, q) {
-  return ethers.keccak256(ethers.AbiCoder.defaultAbiCoder().encode(["uint256", "address", QUOTE_TUPLE], [CHAIN_ID, vault, q]));
+export function quoteDigest(vault, q, chainId = CHAIN_ID) {
+  return ethers.keccak256(ethers.AbiCoder.defaultAbiCoder().encode(["uint256", "address", QUOTE_TUPLE], [chainId, vault, q]));
 }
 
 // ---- market data ------------------------------------------------------------------------------

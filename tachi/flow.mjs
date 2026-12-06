@@ -32,7 +32,10 @@ export async function snapshot(chain, feed) {
   const [live, closes, oracle] = await Promise.all([chain.liveSpot(), chain.minuteCloses().catch(() => []), chain.feedAnswer(feed)]);
   const volLong = realisedVol(closes, 60) ?? 0.8;
   const volShort = realisedVol(closes.slice(-30), 60) ?? volLong;
-  return { live, oracle, sigma: Math.max(volShort, volLong, 0.2), regime: volShort > 1.8 * volLong ? "stress" : "calm", deviation: MARKET.deviation };
+  // deviation 0: on Tachi the keeper reports the live price to the feed right before it settles, so
+  // the payoff follows the live price (P(feed updates before expiry) = 1). On Hedera the Chainlink
+  // feed only moves on a 0.5% deviation and the same model prices that staleness.
+  return { live, oracle, sigma: Math.max(volShort, volLong, 0.2), regime: volShort > 1.8 * volLong ? "stress" : "calm", deviation: 0 };
 }
 
 /** Underwriter agent: decide whether to sell the cover and at what price, then sign the quote. */
@@ -53,7 +56,7 @@ export async function underwrite(chain, { vault, token, feed }, signer, req) {
   const maxPayout = Math.floor(notional * POLICY.capPct);
   if (maxPayout > free * POLICY.maxPayoutShareOfFree) return decline(`max payout ${maxPayout} sats exceeds ${pct(POLICY.maxPayoutShareOfFree)} of free collateral (${free} sats)`);
   if (fv.stale > POLICY.maxSnipeFraction)
-    return decline(`oracle-lag snipe: the on-chain feed is ${bps(Math.abs(fv.dev))} away from live and this cover is already ${bps(fv.stale)} in the money against it`);
+    return decline(`snipe: the on-chain feed is ${bps(Math.abs(fv.dev))} away from live and this cover is already ${bps(fv.stale)} in the money against it`);
 
   const utilisation = Number(balance) > 0 ? (Number(locked) + maxPayout) / Number(balance) : 1;
   const utilLoad = 0.5 * utilisation ** 2;
@@ -65,7 +68,7 @@ export async function underwrite(chain, { vault, token, feed }, signer, req) {
   const rationale =
     `QUOTE ${isPut ? "put" : "call"} ${notional} sats on ${MARKET.symbol}, ${duration}s, strike ${strike.toFixed(2)}: ` +
     `live ${m.live.toFixed(2)} vs on-chain feed ${m.oracle.price.toFixed(2)} (basis ${bps(fv.dev)}); vol ${pct(m.sigma)} (${m.regime}); ` +
-    `P(feed updates before expiry) ${pct(fv.pUpdate)}; fair ${bps(fv.fair)}; loading x${loading.toFixed(2)} (margin ${pct(POLICY.margin)}, utilisation ${pct(utilLoad)}, stress ${pct(stressLoad)}); ` +
+    `fair ${bps(fv.fair)}; loading x${loading.toFixed(2)} (margin ${pct(POLICY.margin)}, utilisation ${pct(utilLoad)}, stress ${pct(stressLoad)}); ` +
     `premium ${premium} sats (${bps(rate)}), max payout ${maxPayout} sats.`;
   const quote = {
     buyer: req.buyer,
