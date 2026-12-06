@@ -1,5 +1,15 @@
 # ETHGlobal submission text
 
+Deadline: Sunday 6 December 2026, 12:00 pm EST (17:00 UTC, 10:30 pm IST). Late submissions are not accepted.
+
+## Create project (first step of the form)
+- Project name: Backstop
+- Category: DeFi
+- Emoji: any; a shield fits
+
+## Track
+Classic (From Scratch), entered for "Finalist and Partner Prizes". Every commit is from 6 December; hacking opened on 3 December.
+
 ## Project name
 Backstop
 
@@ -28,7 +38,34 @@ Before asking for a quote, the buyer agent pays the underwriter 0.05 HBAR over x
 - Notable hack: Hedera's EVM sees tinybars (8 decimals) while JSON-RPC values are weibars (18 decimals), so the agents convert between the two on every payable call.
 
 ## Partner prizes to select
-- Hedera, for "Smartest DeFi Agent". Do not claim "Most Profitable Agent": it needs revenue from counterparties other than the builder, and both agents here are ours.
+Hedera only. One partner counts once and covers all of its tracks. The track this project qualifies for is "Smartest DeFi Agent". It does not qualify for "Most Profitable Agent", which requires revenue "from counterparties other than the builder" (both agents here are ours), or for "Built on Hedera", which is for Continuity projects.
+
+### How we used Hedera (answer for the Hedera prize)
+Backstop runs entirely on Hedera testnet and uses five parts of it.
+
+- Smart contracts: `BackstopVault` on the Hedera EVM holds the collateral, verifies the underwriter agent's signed quote, opens policies and pays claims in HBAR. Vault `0.0.11759401`.
+- Oracles: policies settle on the Chainlink HBAR/USD, BTC/USD and ETH/USD feeds deployed on Hedera. The agent's pricing model is built around how those feeds update.
+- Hedera Consensus Service: every quote, refusal, payment and settlement is published to topic `0.0.11759412` with `@hashgraph/sdk`, so the agents' reasoning can be audited from the mirror node.
+- x402 on Hedera: the buyer agent pays the underwriter 0.05 HBAR per call for its risk feed, using the `exact` scheme on `hedera:testnet`.
+- Agent identity: both agents are registered in the ERC-8004 IdentityRegistry on Hedera testnet (agentIds 522 and 521).
+
+Against the track's requirements: an AI agent decides on and executes a DeFi action (the underwriter prices and signs cover, the buyer decides and pays, the vault settles); the README covers setup, architecture and how the agents decide; the video shows a decision being made and acted on. All six "extra points" items are present: live oracle and market data, guardrails, an HCS decision trail, two agents negotiating, x402 payment for data, and ERC-8004 identity.
+
+### Feedback for Hedera (from building this)
+- Units were the first trap. Contracts see `msg.value` in tinybars (8 decimals) while JSON-RPC takes values in weibars (18 decimals), so every payable call needs a 10^10 conversion. A warning at the top of the EVM quickstart would have saved an hour.
+- Gas pricing punishes generous gas limits, because most of the limit is charged even when less is used. With a 10 HBAR faucet allowance, a few fixed-limit calls used up the budget. Estimating gas for every call fixed it; the docs could say this early.
+- HCS from a restricted network was hard. gRPC on port 50211 was blocked where the agents ran, and the SDK's gRPC-web client is not exported for Node, so we had to import it by file path. An official Node option for gRPC-web would help agents that run in sandboxes.
+- The mirror node REST API is excellent. Being able to verify a topic or a contract with one unauthenticated request is what makes the audit trail useful to a judge or another agent.
+- x402 worked on the first attempt with `@x402/hedera`. One confusing detail: on HashScan the payer of the transaction is the facilitator, not the agent that signed the transfer.
+- The Chainlink feeds on testnet update on a 0.5% deviation, which in quiet markets means every 10 to 25 minutes. That lag is the reason this project exists, so it is not a complaint, but it deserves a line in the docs for anyone settling on them.
 
 ## Demo video
 The picture comes from `video/demo.mjs`: one real-time take of the live testnet dashboard, with the script shown as captions. A team member reads the captions aloud over it. See `video/README.md`.
+
+Checks against the event's video rules, as read on the event's details page:
+
+- Between 2 and 4 minutes (the upload rejects anything else). The picture is 3:06.
+- At least 720p. The picture is 1920x1080.
+- Not sped up. Removing waits by cutting is allowed; this take has none removed.
+- A person talks. No text-to-speech or AI voice-over, and no music with on-screen text in place of talking.
+- Not recorded on a phone. Keep the introduction under 20 seconds.
