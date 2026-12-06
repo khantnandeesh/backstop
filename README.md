@@ -15,7 +15,44 @@ Built for ETHGlobal Agentic Markets 2026.
 | Decision log (HCS topic) | [`0.0.11759412`](https://hashscan.io/testnet/topic/0.0.11759412) |
 | First policy opened | [`0x05d438dd…`](https://hashscan.io/testnet/transaction/0x05d438dd0ce35ea63d4fd326ecd3988f23fcff2d4eca5d9b7a0b32e0db6bfb21) |
 | First claim paid by the vault | [`0xba71787c…`](https://hashscan.io/testnet/transaction/0xba71787ce8359d319a00c84a459fb0d3cf672606a21dc8ecde03fc9572a11a86) |
-| First x402 payment (risk feed, 0.05 HBAR) | `0.0.9185802@1796545952.177887924` |
+| First x402 payment (risk feed, 0.05 HBAR) | [`0.0.9185802@1796545952.177887924`](https://hashscan.io/testnet/transaction/0.0.9185802@1796545952.177887924) |
+
+### Check it yourself
+
+The agents' decision log is public. This prints it straight from the Hedera mirror node:
+
+```bash
+curl -s "https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11759412/messages?limit=25" \
+  | python3 -c "import json,sys,base64; [print(m['sequence_number'], base64.b64decode(m['message']).decode()) for m in json.load(sys.stdin)['messages']]"
+```
+
+Three entries from it, unedited:
+
+> **underwriter, quote:** QUOTE put 5 on HBAR/USD, 300s, strike 0.0488550: live 0.0488550 vs on-chain oracle 0.0487330 (basis 25.0 bps); vol 107.5% (calm); P(oracle updates before expiry) 47.7%; fair 19.4 bps; loading x1.17 (margin 15.0%, skew 0.3%, utilisation 2.0%, stress 0.0%); premium 0.0114 (22.8 bps), max payout 0.50.
+>
+> **keeper, settle:** Policy #0 settled at oracle price 0.0487330 vs strike 0.0488550: claim of 0.0125 paid to the buyer by the vault.
+>
+> **underwriter, decline:** DECLINE put 5 on HBAR/USD: oracle-lag snipe: on-chain feed is 38.4 bps away from live and this cover is already 138.7 bps in the money against it
+
+The first two show the desk losing a little on its first policy: it charged 0.0114 for cover that was already 25 bps in the money against a stale feed, the feed did not update, and it paid 0.0125. That outcome is the kind of history the LLM risk officer is given.
+
+## Hedera "Smartest DeFi Agent": requirement by requirement
+
+| Requirement or bonus | Status | Evidence |
+| --- | --- | --- |
+| Agent decides and executes a DeFi action on Hedera | Done | Underwriter prices and signs cover; buyer pays the premium; vault settles and pays the claim. Transactions above. |
+| README covers setup, architecture and how it decides | Done | "Run it", "Architecture", "How the agents decide" |
+| Reacts to live data | Done | Coinbase spot and one-minute candles, Chainlink feed on Hedera, read on every quote |
+| Guardrails | Done | Off-chain limits in `src/underwriter.mjs`; on-chain solvency check in `buyCover` |
+| HCS audit trail | Done | Topic `0.0.11759412`, every quote, refusal, payment and settlement |
+| More than one agent | Done | Underwriter, buyer and keeper; the first two negotiate over HTTP |
+| Agent pays for its own data over x402 | Done | Buyer pays 0.05 HBAR per risk-feed call, settled by the x402.org facilitator |
+| Agent identity (ERC-8004) | Done | agentIds 522 and 521, cards in `agents/` |
+| LLM reasoning in the decision | Built, not yet run against the live API | `src/brain.mjs`; see "Limits" |
+| Independent counterparties | Not built | Both agents are run by this team. This shows the mechanism, not demand. |
+| Mainnet | Not built | Testnet only |
+
+
 
 ## The problem
 
@@ -100,7 +137,7 @@ npm start           # underwriter + keeper + dashboard on http://localhost:4020
 Open the dashboard and press "Run buyer agent", or run the buyer as its own process:
 
 ```bash
-npm run buyer -- HBAR/USD put 50 600
+npm run buyer -- HBAR/USD put 5 600
 ```
 
 Arguments are market, side (`put` covers a fall, `call` covers a rise), notional in HBAR, duration in seconds, and optionally the strike as a percentage of the live price. Passing `101` for a put asks for cover that is already in the money and shows the underwriter refusing an oracle-lag snipe.
@@ -108,6 +145,16 @@ Arguments are market, side (`put` covers a fall, `call` covers a rise), notional
 Set `HCS_WEB=1` in `.env` if your network blocks gRPC on port 50211; the audit trail then uses the gRPC-web proxies.
 
 A local chain with a mock feed is available for development: `node scripts/local.mjs`, then run the other commands with `DOTENV_CONFIG_PATH=.env.local`.
+
+## How AI was used
+
+This project was built with Claude Code (Anthropic) during the event; every commit carries a `Co-Authored-By` trailer.
+
+- **Written by Claude:** essentially all code in this repository. That is the Solidity vault, both agents, the pricing model, the x402 and HCS integrations, the dashboard, the scripts, the tests and this README. Claude also proposed the product idea after surveying the tracks and other public entries, and ran the testnet deployment and transactions from a cloud session using throwaway testnet keys.
+- **Done by the team:** chose the hackathon and set the goal and constraints, approved the direction, funded the testnet accounts, created the repository, ran and recorded the demo, and submitted.
+- **At runtime:** pricing and guardrails are deterministic code. The optional Claude risk officer may decline a quote or move the loading within -0.10 to +0.50 and cannot lift a guardrail.
+
+All commits are from 6 December 2026. Nothing in this repository existed before the event.
 
 ## Limits of this prototype
 

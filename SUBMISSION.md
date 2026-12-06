@@ -20,6 +20,9 @@ The interesting part is the underwriter's pricing. Policies settle on an on-chai
 - A keeper loop settles expired policies. Decisions are logged to a Hedera Consensus Service topic.
 - Notable hack: Hedera's EVM sees tinybars (8 decimals) while JSON-RPC values are weibars (18 decimals), so the agents convert between the two on every payable call.
 
+## AI disclosure (paste into "How it's made" as well)
+Built with Claude Code (Anthropic). Claude wrote essentially all of the code (Solidity vault, both agents, pricing model, x402 and HCS integrations, dashboard, scripts, tests, README), proposed the product idea after surveying the tracks, and ran the testnet deployment from a cloud session with throwaway keys. The team chose the event, set the goal and constraints, approved the direction, funded accounts, created the repo, ran and recorded the demo, and submitted. At runtime, pricing and guardrails are deterministic code; an optional Claude risk officer can decline or adjust a quote within fixed bounds. Details in the README section "How AI was used".
+
 ## Partner prizes to select
 - Hedera
 
