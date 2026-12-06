@@ -6,7 +6,7 @@ import { Client, PrivateKey, TopicCreateTransaction } from "@hashgraph/sdk";
 const addr = new ethers.Wallet(process.env.UNDERWRITER_KEY).address;
 const acc = await (await fetch(`https://testnet.mirrornode.hedera.com/api/v1/accounts/${addr}`)).json();
 if (!acc.account) throw new Error("account not found on mirror node: fund " + addr + " first");
-const client = process.env.HCS_WEB ? (await import("@hashgraph/sdk/lib/client/WebClient.js")).default.forTestnet() : Client.forTestnet();
+const client = process.env.HCS_WEB ? (await import(new URL("../node_modules/@hashgraph/sdk/lib/client/WebClient.js", import.meta.url).href)).default.forTestnet() : Client.forTestnet();
 client.setOperator(acc.account, PrivateKey.fromStringECDSA(process.env.UNDERWRITER_KEY.replace(/^0x/, "")));
 const tx = await new TopicCreateTransaction().setTopicMemo("Backstop agent decision log").execute(client);
 const topicId = (await tx.getReceipt(client)).topicId.toString();

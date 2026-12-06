@@ -5,7 +5,7 @@ export async function initAudit() {
   try {
     sdk = await import("@hashgraph/sdk");
     // HCS_WEB=1 uses the gRPC-web proxies over HTTPS (for networks that block port 50211).
-    client = process.env.HCS_WEB ? (await import("@hashgraph/sdk/lib/client/WebClient.js")).default.forTestnet() : sdk.Client.forTestnet();
+    client = process.env.HCS_WEB ? (await import(new URL("../node_modules/@hashgraph/sdk/lib/client/WebClient.js", import.meta.url).href)).default.forTestnet() : sdk.Client.forTestnet();
     client.setOperator(process.env.HEDERA_ACCOUNT_ID, sdk.PrivateKey.fromStringECDSA(process.env.UNDERWRITER_KEY.replace(/^0x/, "")));
     topicId = process.env.HCS_TOPIC_ID;
   } catch (e) { failed = e.message; client = null; }

@@ -1,9 +1,10 @@
 // Buyer agent: wants price cover for a position, shops the underwriter over HTTP (402 handshake),
 // checks the offer against its own model and the vault's on-chain solvency, then pays on-chain.
 import { ethers } from "ethers";
-import { provider, vaultArtifact, FEEDS, fromUnits, toValue, quoteDigest, PORT, VALUE_SCALE } from "./config.mjs";
+import { IS_HEDERA, gasFor, provider, vaultArtifact, FEEDS, fromUnits, toValue, quoteDigest, PORT, VALUE_SCALE } from "./config.mjs";
 import { snapshot } from "./market.mjs";
 import { fairValue, bps, pct } from "./pricing.mjs";
+import { buyRiskFeed } from "./x402.mjs";
 
 const TOLERANCE = 1.8; // pay at most 1.8x own fair value
 const FLOOR_RATE = 0.0004; // always fine to pay up to 4 bps
@@ -13,7 +14,10 @@ export async function runBuyer({ symbol = "HBAR/USD", side = "put", notional = 5
   const say = (kind, msg, extra = {}) => log({ t: Date.now(), agent: "buyer", kind, msg, ...extra });
   const isPut = side !== "call";
 
-  say("info", `Task: protect ${notional} against ${symbol} ${isPut ? "falling" : "rising"} over the next ${durationSec}s. Asking the underwriter for a quote.`);
+  say("info", `Task: protect ${notional} against ${symbol} ${isPut ? "falling" : "rising"} over the next ${durationSec}s. Buying the underwriter's risk feed, then asking for a quote.`);
+  // Pay-per-call market data over x402 (HBAR on Hedera). Informational: the buyer still runs its own model.
+  if (IS_HEDERA && !process.env.SKIP_X402)
+    await buyRiskFeed({ url, symbol, key: wallet.privateKey, log }).catch((e) => (say("info", `x402 risk feed unavailable (${e.message}); continuing without it.`), null));
   const body = JSON.stringify({ buyer: wallet.address, symbol, side, notional, durationSec, strikePct });
   const res = await fetch(`${url}/quote`, { method: "POST", headers: { "content-type": "application/json" }, body });
   const offer = await res.json();
@@ -57,7 +61,7 @@ export async function runBuyer({ symbol = "HBAR/USD", side = "put", notional = 5
   say("accept", `Offer ${premium.toFixed(4)} (${bps(rate)}) vs my fair value ${bps(fv.fair)}, limit ${bps(limit)}. Signer and vault collateral verified on-chain. Paying.`);
 
   // 4. Pay the premium on-chain; this opens the policy.
-  const tx = await vault.buyCover(tuple, acc.signature, { value: toValue(tuple.premium), gasLimit: 400000 });
+  const tx = await vault.buyCover(tuple, acc.signature, await gasFor(vault.buyCover, [tuple, acc.signature], { value: toValue(tuple.premium) }));
   const rc = await tx.wait();
   const ev = rc.logs.map((l) => { try { return vault.interface.parseLog(l); } catch { return null; } }).find((e) => e?.name === "CoverBought");
   const id = Number(ev.args.id);

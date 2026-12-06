@@ -3,11 +3,12 @@
 import express from "express";
 import fs from "node:fs";
 import { ethers } from "ethers";
-import { provider, vaultArtifact, FEEDS, fromUnits, balanceOf, jsonSafe, PORT, EXPLORER, CHAIN_ID, IS_HEDERA } from "./config.mjs";
+import { gasFor, provider, vaultArtifact, FEEDS, fromUnits, balanceOf, jsonSafe, PORT, EXPLORER, CHAIN_ID, IS_HEDERA } from "./config.mjs";
 import { snapshot } from "./market.mjs";
 import { underwrite } from "./underwriter.mjs";
 import { runBuyer } from "./buyer.mjs";
 import { audit, auditInfo } from "./audit.mjs";
+import { mountRiskFeed } from "./x402.mjs";
 
 const VAULT = process.env.VAULT_ADDRESS;
 if (!VAULT) throw new Error("VAULT_ADDRESS not set. Run: npm run deploy");
@@ -79,7 +80,7 @@ async function keeper() {
     for (const p of state.policies) {
       if (p.status !== "open" || now < p.expiry + 3) continue;
       try {
-        const tx = await vault.settle(p.id, { gasLimit: 300000 });
+        const tx = await vault.settle(p.id, await gasFor(vault.settle, [p.id]));
         await tx.wait();
         db.settleTx[p.id] = tx.hash;
         save();
@@ -103,6 +104,8 @@ async function keeper() {
 const app = express();
 app.use(express.json());
 app.use(express.static(new URL("../web", import.meta.url).pathname));
+// Paid risk feed for other agents: genuine x402 on Hedera, settled in HBAR through a facilitator.
+if (IS_HEDERA) mountRiskFeed(app, { log });
 
 // Quote endpoint. 402 = here is a signed offer, pay it on-chain to open the policy.
 app.post("/quote", async (req, res) => {

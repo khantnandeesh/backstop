@@ -37,3 +37,9 @@ export function quoteDigest(vault, q) {
   return ethers.keccak256(ethers.AbiCoder.defaultAbiCoder().encode(["uint256", "address", QUOTE_TUPLE], [CHAIN_ID, vault, q]));
 }
 export const jsonSafe = (o) => JSON.parse(JSON.stringify(o, (_, v) => (typeof v === "bigint" ? v.toString() : v)));
+
+// Hedera charges for at least 80% of the gas limit, so estimate instead of using generous fixed limits.
+export async function gasFor(fn, args = [], overrides = {}, buffer = 1.2) {
+  const est = await fn.estimateGas(...args, overrides);
+  return { ...overrides, gasLimit: BigInt(Math.ceil(Number(est) * buffer)) };
+}
