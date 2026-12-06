@@ -1,6 +1,6 @@
 # Backstop
 
-**Execution insurance for AI agents.** A market where one agent sells short-dated price cover and another agent buys it, with premiums, collateral and claims all settled on Hedera.
+Execution insurance for AI agents: a market where one agent sells short-dated price cover and another agent buys it, with premiums, collateral and claims all settled on Hedera.
 
 Built for ETHGlobal Agentic Markets 2026.
 
@@ -8,7 +8,7 @@ Built for ETHGlobal Agentic Markets 2026.
 
 ## Live on Hedera testnet
 
-**Open the dashboard: https://khantnandeesh.github.io/backstop/**
+Dashboard: https://khantnandeesh.github.io/backstop/
 
 That page has no backend. It reads the vault, the Chainlink feeds, the contract's events and the agents' HCS decision log from the Hedera mirror node in your browser, so what it shows is the chain's state at that moment. Its form runs the underwriter's guardrails and pricing model on live data and tells you what the agent would quote or refuse. It does not sign or pay anything: the agents themselves run from this repository (see "Run it").
 
@@ -35,17 +35,15 @@ curl -s "https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11759412/messag
 
 Three entries from it, unedited:
 
-> **underwriter, quote:** QUOTE put 5 on HBAR/USD, 300s, strike 0.0488550: live 0.0488550 vs on-chain oracle 0.0487330 (basis 25.0 bps); vol 107.5% (calm); P(oracle updates before expiry) 47.7%; fair 19.4 bps; loading x1.17 (margin 15.0%, skew 0.3%, utilisation 2.0%, stress 0.0%); premium 0.0114 (22.8 bps), max payout 0.50.
+> underwriter, quote: QUOTE put 5 on HBAR/USD, 300s, strike 0.0488550: live 0.0488550 vs on-chain oracle 0.0487330 (basis 25.0 bps); vol 107.5% (calm); P(oracle updates before expiry) 47.7%; fair 19.4 bps; loading x1.17 (margin 15.0%, skew 0.3%, utilisation 2.0%, stress 0.0%); premium 0.0114 (22.8 bps), max payout 0.50.
 >
-> **keeper, settle:** Policy #0 settled at oracle price 0.0487330 vs strike 0.0488550: claim of 0.0125 paid to the buyer by the vault.
+> keeper, settle: Policy #0 settled at oracle price 0.0487330 vs strike 0.0488550: claim of 0.0125 paid to the buyer by the vault.
 >
-> **underwriter, decline:** DECLINE put 5 on HBAR/USD: oracle-lag snipe: on-chain feed is 38.4 bps away from live and this cover is already 138.7 bps in the money against it
+> underwriter, decline: DECLINE put 5 on HBAR/USD: oracle-lag snipe: on-chain feed is 38.4 bps away from live and this cover is already 138.7 bps in the money against it
 
-The first two show the desk losing a little on its first policy: it charged 0.0114 for cover that was already 25 bps in the money against a stale feed, the feed did not update, and it paid 0.0125. That outcome is the kind of history the LLM risk officer is given.
+The first two show the desk losing a little on its first policy: it charged 0.0114 for cover that was already 25 bps in the money against a stale feed, the feed did not update, and it paid 0.0125. The LLM risk officer is given that history, and it used it on policy #2 (sequence 24 in the topic), the first quote made with the judgement layer on. The risk officer was Gemini 2.5 Flash:
 
-And it used it. This is the quote for policy #2 (sequence 24 in the topic), the first one made with the judgement layer on. The risk officer was Gemini 2.5 Flash:
-
-> **underwriter, quote:** QUOTE put 5 on HBAR/USD, 120s, strike 0.0488400: live 0.0488400 vs on-chain oracle 0.0487035 (basis 28.0 bps); vol 97.4% (calm); P(oracle updates before expiry) 24.9%; fair 22.9 bps; loading x1.21 (margin 15.0%, skew 0.3%, utilisation 0.3%, stress 0.0%, risk officer +5.0%); premium 0.0138 (27.6 bps), max payout 0.50. Risk officer: The oracle is significantly stale at 577 seconds and currently shows a price 28 basis points below the strike. If the oracle remains stale for the short 120-second duration, this put would be immediately in the money for the buyer. While the model accounts for this with a 1.155 proposed loading, the recent HBAR/USD put payout of 1.05x premium earned suggests this kind of risk is slightly underpriced, warranting an additional 0.05 adjustment.
+> underwriter, quote: QUOTE put 5 on HBAR/USD, 120s, strike 0.0488400: live 0.0488400 vs on-chain oracle 0.0487035 (basis 28.0 bps); vol 97.4% (calm); P(oracle updates before expiry) 24.9%; fair 22.9 bps; loading x1.21 (margin 15.0%, skew 0.3%, utilisation 0.3%, stress 0.0%, risk officer +5.0%); premium 0.0138 (27.6 bps), max payout 0.50. Risk officer: The oracle is significantly stale at 577 seconds and currently shows a price 28 basis points below the strike. If the oracle remains stale for the short 120-second duration, this put would be immediately in the money for the buyer. While the model accounts for this with a 1.155 proposed loading, the recent HBAR/USD put payout of 1.05x premium earned suggests this kind of risk is slightly underpriced, warranting an additional 0.05 adjustment.
 
 The buyer agent's own model put fair value at 20.2 bps with a limit of 36.4 bps. Its LLM read the underwriter's reasoning, judged the cover worth 27.6 bps, and paid. The feed stayed stale and the vault paid a claim of 0.0140 against the 0.0138 premium: the extra loading was right in direction and still too small.
 
@@ -62,7 +60,7 @@ The buyer agent's own model put fair value at 20.2 bps with a limit of 36.4 bps.
 | Agent pays for its own data over x402 | Done | Buyer pays 0.05 HBAR per risk-feed call, settled by the x402.org facilitator |
 | Agent identity (ERC-8004) | Done | agentIds 522 and 521, cards in `agents/` |
 | LLM reasoning in the decision | Done | Both agents; first live policy is #2 (quote above, HCS sequence 24). `src/brain.mjs` |
-| Independent counterparties | Not built | Both agents are run by this team. This shows the mechanism, not demand. |
+| Independent counterparties | Not built | Both agents are run by this team, so there is no evidence of demand yet. |
 | Mainnet | Not built | Testnet only |
 
 
@@ -75,24 +73,24 @@ An agent that holds or owes a volatile asset between "decide" and "settle" carri
 
 Two autonomous agents trade a price-lock policy:
 
-1. The **buyer agent** has a task ("protect 50 HBAR against HBAR/USD falling for the next 10 minutes"). It asks the underwriter for a quote over HTTP.
-2. The **underwriter agent** reads the live price, recent volatility, the on-chain oracle and the vault's book, decides whether to take the risk and at what price, and answers `402 Payment Required` with a signed quote.
+1. The buyer agent has a task ("protect 50 HBAR against HBAR/USD falling for the next 10 minutes"). It asks the underwriter for a quote over HTTP.
+2. The underwriter agent reads the live price, recent volatility, the on-chain oracle and the vault's book, decides whether to take the risk and at what price, and answers `402 Payment Required` with a signed quote.
 3. The buyer checks the offer against its own model, verifies on-chain that the quote was signed by the vault's underwriter key and that the vault holds enough free collateral to pay, then pays the premium by calling `buyCover` on the vault. That transaction opens the policy and locks the collateral.
-   Before asking for a quote, the buyer also buys the underwriter's **risk feed** (basis, volatility, indicative rates) for 0.05 HBAR over x402 on Hedera.
-4. At expiry a **keeper** calls `settle`. The contract reads the Chainlink feed on Hedera and pays the claim to the buyer straight from the vault. No one can withhold a payout, and anyone can call `settle`.
+   Before asking for a quote, the buyer also buys the underwriter's risk feed (basis, volatility, indicative rates) for 0.05 HBAR over x402 on Hedera.
+4. At expiry a keeper calls `settle`. The contract reads the Chainlink feed on Hedera and pays the claim to the buyer straight from the vault. No one can withhold a payout, and anyone can call `settle`.
 
 Cover is sold on HBAR/USD, BTC/USD and ETH/USD (the Chainlink feeds live on Hedera testnet), collateralised and paid in HBAR.
 
-## What makes the underwriter smart
+## How the underwriter prices the oracle's lag
 
-Policies settle on an on-chain feed that only updates when the live price moves 0.5% away from its last answer. Between updates the feed is stale, and a buyer can ask for cover that is already in the money against it. A naive insurer gets drained by this. The underwriter prices it explicitly:
+Policies settle on an on-chain feed that only updates when the live price moves 0.5% away from its last answer. Between updates the feed is stale, and a buyer can ask for cover that is already in the money against it. An insurer that ignores this sells cover that is already owed. The underwriter handles it in four ways:
 
-- **Oracle-aware fair value.** The payoff is a mixture of two cases: the feed does not update before expiry (the payoff is already known from the stale answer), or it does (the payoff follows the live price, valued with Black-Scholes on realised volatility). The weight is the probability that the live price reaches the feed's deviation band before expiry. See `src/pricing.mjs`.
-- **Snipe refusal.** If the requested cover is already deep in the money against the stale feed, the underwriter declines and says why.
-- **Book-aware loading.** The price is skewed against the side that increases the vault's net exposure and discounted for the side that offsets it. It rises with collateral utilisation and in a volatility-stress regime.
-- **Hard guardrails.** Caps on notional, on the share of free collateral one policy can lock, and on net exposure per market. The contract enforces solvency independently: `buyCover` reverts unless the vault balance covers every open policy's maximum payout.
+- Oracle-aware fair value: the payoff is a mixture of two cases: the feed does not update before expiry (the payoff is already known from the stale answer), or it does (the payoff follows the live price, valued with Black-Scholes on realised volatility). The weight is the probability that the live price reaches the feed's deviation band before expiry. See `src/pricing.mjs`.
+- Snipe refusal: if the requested cover is already deep in the money against the stale feed, the underwriter declines and says why.
+- Book-aware loading: the price is skewed against the side that increases the vault's net exposure and discounted for the side that offsets it. It rises with collateral utilisation and in a volatility-stress regime.
+- Hard guardrails: caps on notional, on the share of free collateral one policy can lock, and on net exposure per market. The contract enforces solvency independently: `buyCover` reverts unless the vault balance covers every open policy's maximum payout.
 
-The buyer is not a pushover either: it recomputes fair value from its own market snapshot and walks away from quotes above its limit, quotes signed by the wrong key, or a vault that could not pay.
+The buyer checks the offer as well. It recomputes fair value from its own market snapshot and walks away from quotes above its limit, quotes signed by the wrong key, or a vault that could not pay.
 
 Every decision is written as a plain-language rationale. Its hash goes on-chain with the policy (`rationale` in `CoverBought`), and the full text is published to a Hedera Consensus Service topic.
 
@@ -100,9 +98,9 @@ Every decision is written as a plain-language rationale. Its hash goes on-chain 
 
 Each agent decides in three layers, and a later layer can never undo an earlier one.
 
-1. **Hard guardrails (code).** Limits on notional, duration, collateral share per policy, net exposure per market, and the oracle-lag snipe test. A request that fails one is declined with the reason. The buyer's equivalents are the signer check, the vault solvency check and a hard price limit.
-2. **Pricing model (code).** The oracle-aware fair value and the book-aware loading described above. This produces a proposed premium.
-3. **Judgement (LLM, optional).** With `ANTHROPIC_API_KEY` set (Claude, through the official SDK), or with Gemini through either `GEMINI_API_KEY` or a Vertex AI service account (`GOOGLE_APPLICATION_CREDENTIALS`), an LLM risk officer reviews the proposal with the full situation: the request, both prices and the basis between them, both volatility windows, the book, and how the desk's last eight settled policies turned out (premium earned against claim paid). It can decline, or move the loading by between -0.10 and +0.50; the code clamps anything outside that range. Its reasoning is appended to the rationale and sent to the buyer. The buyer has the same layer: inside its hard price limit, an LLM decides whether the cover is worth buying for the task at hand, and it reads the underwriter's reasoning when it does. See `src/brain.mjs`.
+1. Hard guardrails, in code: limits on notional, duration, collateral share per policy, net exposure per market, and the oracle-lag snipe test. A request that fails one is declined with the reason. The buyer's equivalents are the signer check, the vault solvency check and a hard price limit.
+2. Pricing model, in code: the oracle-aware fair value and the book-aware loading described above. This produces a proposed premium.
+3. Judgement, by an LLM, optional. With `ANTHROPIC_API_KEY` set (Claude, through the official SDK), or with Gemini through either `GEMINI_API_KEY` or a Vertex AI service account (`GOOGLE_APPLICATION_CREDENTIALS`), an LLM risk officer reviews the proposal with the full situation: the request, both prices and the basis between them, both volatility windows, the book, and how the desk's last eight settled policies turned out (premium earned against claim paid). It can decline, or move the loading by between -0.10 and +0.50; the code clamps anything outside that range. Its reasoning is appended to the rationale and sent to the buyer. The buyer has the same layer: inside its hard price limit, an LLM decides whether the cover is worth buying for the task at hand, and it reads the underwriter's reasoning when it does. See `src/brain.mjs`.
 
 Without an API key the agents run on layers 1 and 2 alone, and the rationale text is generated from the numbers. If the model call fails or is refused, the agent logs that and falls back to the same two layers.
 
@@ -170,4 +168,4 @@ A local chain with a mock feed is available for development: `node scripts/local
 - Both agents are run by this team, so the trades show the mechanism working and say nothing about demand. On the first three policies the desk paid out slightly more than it earned (0.0428 against 0.0426 HBAR); after five it is ahead, 0.0661 earned against 0.0616 paid.
 - Two payment paths exist. The risk feed (`GET /risk/:symbol`) is genuine x402 v2 (`exact` scheme on `hedera:testnet`, settled in HBAR through the x402.org facilitator). The quote endpoint borrows the same shape (a `402` with payment requirements, then a retry with proof in `X-PAYMENT`), but its payment is the `buyCover` contract call, so that endpoint is not wire-compatible with generic x402 clients.
 - Settlement uses the feed's latest answer at the time `settle` is called, not the exact answer at the expiry second.
-- Not audited. Testnet only.
+- The contract has not been audited, and everything here runs on testnet.
