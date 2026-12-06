@@ -162,7 +162,7 @@ A local chain with a mock feed is available for development: `node scripts/local
 
 - One underwriter key and one vault owner. Anyone can deposit collateral, but only the owner can withdraw, so this is a single-underwriter desk and not yet a shared liquidity pool.
 - Policies #0 and #1 were made by the agents running on guardrails and the pricing model only. From policy #2 on, the LLM judgement layer was live, on Gemini 2.5 Flash. The Claude path uses the same prompts and bounds but has only been exercised against a stub of the Messages API.
-- Both agents are run by this team, so the trades show the mechanism working and say nothing about demand. On the first three policies the desk paid out slightly more than it earned (0.0428 against 0.0426 HBAR).
+- Both agents are run by this team, so the trades show the mechanism working and say nothing about demand. On the first three policies the desk paid out slightly more than it earned (0.0428 against 0.0426 HBAR); after five it is ahead, 0.0661 earned against 0.0616 paid.
 - Two payment paths exist. The risk feed (`GET /risk/:symbol`) is genuine x402 v2 (`exact` scheme on `hedera:testnet`, settled in HBAR through the x402.org facilitator). The quote endpoint borrows the same shape (a `402` with payment requirements, then a retry with proof in `X-PAYMENT`), but its payment is the `buyCover` contract call, so that endpoint is not wire-compatible with generic x402 clients.
 - Settlement uses the feed's latest answer at the time `settle` is called, not the exact answer at the expiry second.
 - Not audited. Testnet only.
