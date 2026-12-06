@@ -13,6 +13,7 @@
     "local": "node scripts/local.mjs"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
     "@hashgraph/sdk": "^2.81.0",
     "@x402/core": "^2.33.0",
     "@x402/express": "^2.33.0",
@@ -22,6 +23,7 @@
     "ethers": "^6.17.0",
     "express": "^5.3.0",
     "ganache": "^7.9.2",
-    "solc": "^0.8.28"
+    "solc": "^0.8.28",
+    "zod": "^4.6.7"
   }
 }

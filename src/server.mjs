@@ -111,7 +111,9 @@ if (IS_HEDERA) mountRiskFeed(app, { log });
 app.post("/quote", async (req, res) => {
   try {
     await refreshBook();
-    const r = await underwrite(req.body, state.vault, underwriter, VAULT);
+    const history = state.policies.filter((p) => p.status === "settled").slice(-8)
+      .map((p) => ({ market: p.symbol, side: p.side, notional: p.notional, premium: p.premium, payout: p.payout, strike: p.strike, settlePrice: p.settlePrice, durationSeconds: p.expiry - p.start }));
+    const r = await underwrite(req.body, { ...state.vault, history }, underwriter, VAULT);
     if (!r.ok) {
       log({ agent: "underwriter", kind: "decline", msg: r.rationale });
       return res.status(422).json({ error: "declined", reason: r.reason });

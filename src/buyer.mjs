@@ -5,6 +5,7 @@ import { IS_HEDERA, gasFor, provider, vaultArtifact, FEEDS, fromUnits, toValue, 
 import { snapshot } from "./market.mjs";
 import { fairValue, bps, pct } from "./pricing.mjs";
 import { buyRiskFeed } from "./x402.mjs";
+import { llmEnabled, buyerJudgement } from "./brain.mjs";
 
 const TOLERANCE = 1.8; // pay at most 1.8x own fair value
 const FLOOR_RATE = 0.0004; // always fine to pay up to 4 bps
@@ -58,7 +59,20 @@ export async function runBuyer({ symbol = "HBAR/USD", side = "put", notional = 5
     say("reject", `Offer is ${bps(rate)}; my own fair value is ${bps(fv.fair)} (vol ${pct(m.sigma)}), limit ${bps(limit)}. Too expensive, walking away.`);
     return { bought: false, reason: "overpriced", rate, fair: fv.fair };
   }
-  say("accept", `Offer ${premium.toFixed(4)} (${bps(rate)}) vs my fair value ${bps(fv.fair)}, limit ${bps(limit)}. Signer and vault collateral verified on-chain. Paying.`);
+  // The offer is inside my hard limit. Whether it is worth taking for this task is a judgement call.
+  let verdict = null;
+  if (llmEnabled()) {
+    verdict = await buyerJudgement({
+      task: { market: symbol, protectAgainst: isPut ? "price falling" : "price rising", notional, durationSeconds: durationSec },
+      offer: { premium, rateBps: rate * 1e4, strike, maxPayout: fromUnits(tuple.maxPayout), underwriterReasoning: acc.rationale },
+      myView: { live: m.live, onChainOracle: m.oracle.price, basisBps: fv.dev * 1e4, vol: m.sigma, regime: m.regime, fairBps: fv.fair * 1e4, hardLimitBps: limit * 1e4, probabilityOracleUpdatesBeforeExpiry: fv.pUpdate },
+    }).catch((e) => (say("info", `LLM judgement unavailable (${e.message}); deciding on rules.`), null));
+    if (verdict?.decision === "reject") {
+      say("reject", `Offer ${premium.toFixed(4)} (${bps(rate)}) is inside my limit, but I am passing. ${verdict.reasoning}`);
+      return { bought: false, reason: "judgement", rate, fair: fv.fair };
+    }
+  }
+  say("accept", `Offer ${premium.toFixed(4)} (${bps(rate)}) vs my fair value ${bps(fv.fair)}, limit ${bps(limit)}. Signer and vault collateral verified on-chain. Paying.${verdict?.reasoning ? " " + verdict.reasoning : ""}`);
 
   // 4. Pay the premium on-chain; this opens the policy.
   const tx = await vault.buyCover(tuple, acc.signature, await gasFor(vault.buyCover, [tuple, acc.signature], { value: toValue(tuple.premium) }));

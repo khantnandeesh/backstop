@@ -44,7 +44,17 @@ Policies settle on an on-chain feed that only updates when the live price moves 
 
 The buyer is not a pushover either: it recomputes fair value from its own market snapshot and walks away from quotes above its limit, quotes signed by the wrong key, or a vault that could not pay.
 
-Every decision is written as a plain-language rationale. Its hash goes on-chain with the policy (`rationale` in `CoverBought`), and the full text is published to a Hedera Consensus Service topic when one is configured.
+Every decision is written as a plain-language rationale. Its hash goes on-chain with the policy (`rationale` in `CoverBought`), and the full text is published to a Hedera Consensus Service topic.
+
+## How the agents decide
+
+Each agent decides in three layers, and a later layer can never undo an earlier one.
+
+1. **Hard guardrails (code).** Limits on notional, duration, collateral share per policy, net exposure per market, and the oracle-lag snipe test. A request that fails one is declined with the reason. The buyer's equivalents are the signer check, the vault solvency check and a hard price limit.
+2. **Pricing model (code).** The oracle-aware fair value and the book-aware loading described above. This produces a proposed premium.
+3. **Judgement (Claude, optional).** With `ANTHROPIC_API_KEY` set, an LLM risk officer reviews the proposal with the full situation: the request, both prices and the basis between them, both volatility windows, the book, and how the desk's last eight settled policies turned out (premium earned against claim paid). It can decline, or move the loading by between -0.10 and +0.50; the code clamps anything outside that range. Its reasoning is appended to the rationale and sent to the buyer. The buyer has the same layer: inside its hard price limit, an LLM decides whether the cover is worth buying for the task at hand, and it reads the underwriter's reasoning when it does. See `src/brain.mjs`.
+
+Without an API key the agents run on layers 1 and 2 alone, and the rationale text is generated from the numbers. If the model call fails or is refused, the agent logs that and falls back to the same two layers.
 
 ## Architecture
 
@@ -65,6 +75,7 @@ buyer agent ──POST /quote──▶ underwriter agent ──reads──▶ Co
 | Buyer agent | `src/buyer.mjs` |
 | Quote API (402 handshake), keeper, dashboard API | `src/server.mjs` |
 | x402 risk feed (seller route and buyer client) | `src/x402.mjs` |
+| LLM judgement layer for both agents | `src/brain.mjs` |
 | HCS audit trail | `src/audit.mjs` |
 | Dashboard | `web/index.html` |
 
@@ -101,7 +112,7 @@ A local chain with a mock feed is available for development: `node scripts/local
 ## Limits of this prototype
 
 - One underwriter key and one vault owner. Anyone can deposit collateral, but only the owner can withdraw, so this is a single-underwriter desk and not yet a shared liquidity pool.
-- The agents' decisions are quantitative rules, not a language model. The rationale text is generated from the numbers.
+- The transactions listed above were made by the agents running on guardrails and the pricing model only. The Claude judgement layer has been exercised against a stub of the Messages API, not yet against the live API.
 - Two payment paths exist. The risk feed (`GET /risk/:symbol`) is genuine x402 v2 (`exact` scheme on `hedera:testnet`, settled in HBAR through the x402.org facilitator). The quote endpoint borrows the same shape (a `402` with payment requirements, then a retry with proof in `X-PAYMENT`), but its payment is the `buyCover` contract call, so that endpoint is not wire-compatible with generic x402 clients.
 - Settlement uses the feed's latest answer at the time `settle` is called, not the exact answer at the expiry second.
 - Not audited. Testnet only.

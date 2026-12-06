@@ -3,6 +3,7 @@ import { ethers } from "ethers";
 import { FEEDS, toUnits, quoteDigest, DECIMALS } from "./config.mjs";
 import { snapshot } from "./market.mjs";
 import { fairValue, bps, pct } from "./pricing.mjs";
+import { llmEnabled, underwriterJudgement } from "./brain.mjs";
 
 export const POLICY = {
   minDuration: Number(process.env.MIN_DURATION || 60),
@@ -61,7 +62,26 @@ export async function underwrite(req, book, signer, vaultAddress) {
   const utilisation = book.collateral > 0 ? (book.locked + maxPayout) / book.collateral : 1;
   const utilLoad = 0.5 * utilisation ** 2;
   const stressLoad = m.regime === "stress" ? 0.5 : 0;
-  const loading = 1 + POLICY.margin + skew + utilLoad + stressLoad;
+  let loading = 1 + POLICY.margin + skew + utilLoad + stressLoad;
+
+  // Judgement layer: an LLM risk officer reviews the model's proposal together with the desk's
+  // recent results. It can decline or move the loading inside fixed bounds; it cannot lift a guardrail.
+  let officer = null;
+  if (llmEnabled()) {
+    try {
+      officer = await underwriterJudgement({
+        request: { market: req.symbol, side: req.side, notional, durationSeconds: duration, strike, strikePctOfLive: Number(req.strikePct || 100) },
+        market: { live: m.live, onChainOracle: m.oracle.price, basisBps: fv.dev * 1e4, oracleAgeSeconds: Math.round(Date.now() / 1000 - m.oracle.updatedAt), volShort: m.volShort, volLong: m.volLong, regime: m.regime },
+        model: { fairBps: fv.fair * 1e4, probabilityOracleUpdatesBeforeExpiry: fv.pUpdate, payoffIfOracleStaysStaleBps: fv.stale * 1e4, proposedLoading: loading, proposedPremium: notional * Math.max(fv.fair * loading, POLICY.minRate), maxPayout },
+        book: { collateral: book.collateral, free: book.free, locked: book.locked, netPutExposureBySymbol: book.exposure || {}, premiumsEarned: book.premiumsEarned, claimsPaid: book.claimsPaid },
+        recentSettledPolicies: book.history || [],
+      });
+    } catch (e) {
+      officer = { error: e.message };
+    }
+    if (officer?.decision === "decline") return decline(`risk officer: ${officer.reasoning}`, { market: m, fv });
+    if (officer?.loading_adjustment) loading += officer.loading_adjustment;
+  }
   const rate = Math.max(fv.fair * loading, POLICY.minRate);
   const premium = notional * rate;
 
@@ -69,8 +89,10 @@ export async function underwrite(req, book, signer, vaultAddress) {
     `QUOTE ${req.side} ${notional} on ${req.symbol}, ${duration}s, strike ${strike.toPrecision(6)}: ` +
     `live ${m.live.toPrecision(6)} vs on-chain oracle ${m.oracle.price.toPrecision(6)} (basis ${bps(fv.dev)}); ` +
     `vol ${pct(m.sigma)} (${m.regime}); P(oracle updates before expiry) ${pct(fv.pUpdate)}; ` +
-    `fair ${bps(fv.fair)}; loading x${loading.toFixed(2)} (margin ${pct(POLICY.margin)}, skew ${pct(skew)}, utilisation ${pct(utilLoad)}, stress ${pct(stressLoad)}); ` +
-    `premium ${premium.toFixed(4)} (${bps(rate)}), max payout ${maxPayout.toFixed(2)}.`;
+    `fair ${bps(fv.fair)}; loading x${loading.toFixed(2)} (margin ${pct(POLICY.margin)}, skew ${pct(skew)}, utilisation ${pct(utilLoad)}, stress ${pct(stressLoad)}` +
+    (officer?.reasoning ? `, risk officer ${officer.loading_adjustment >= 0 ? "+" : ""}${pct(officer.loading_adjustment)}` : "") +
+    `); premium ${premium.toFixed(4)} (${bps(rate)}), max payout ${maxPayout.toFixed(2)}.` +
+    (officer?.reasoning ? ` Risk officer: ${officer.reasoning}` : officer?.error ? ` (Risk officer unavailable, rules only: ${officer.error})` : "");
 
   const quote = {
     buyer: req.buyer,
