@@ -13,6 +13,12 @@ Classic (From Scratch), entered for "Finalist and Partner Prizes". Every commit 
 ## Project name
 Backstop
 
+## Links
+- Live deployment: https://khantnandeesh.github.io/backstop/
+- Source code: https://github.com/khantnandeesh/backstop
+
+The live page needs no backend: it reads the vault, the Chainlink feeds and the HCS decision log from Hedera in the browser, and its form runs the underwriter's guardrails and pricing model on live data. It is rebuilt with `npm run publish-site`.
+
 ## Short description (max ~100 chars)
 Execution insurance for AI agents: one agent sells price cover, another buys it, Hedera settles.
 
@@ -67,5 +73,5 @@ Checks against the event's video rules, as read on the event's details page:
 - Between 2 and 4 minutes (the upload rejects anything else). The picture is 3:06.
 - At least 720p. The picture is 1920x1080.
 - Not sped up. Removing waits by cutting is allowed; this take has none removed.
-- A person talks. No text-to-speech or AI voice-over, and no music with on-screen text in place of talking.
+- A person talks. No text-to-speech or AI voice-over, and no music: the finalist checklist asks for "audio without music".
 - Not recorded on a phone. Keep the introduction under 20 seconds.

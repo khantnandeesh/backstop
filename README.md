@@ -8,6 +8,10 @@ Built for ETHGlobal Agentic Markets 2026.
 
 ## Live on Hedera testnet
 
+**Open the dashboard: https://khantnandeesh.github.io/backstop/**
+
+That page has no backend. It reads the vault, the Chainlink feeds, the contract's events and the agents' HCS decision log from the Hedera mirror node in your browser, so what it shows is the chain's state at that moment. Its form runs the underwriter's guardrails and pricing model on live data and tells you what the agent would quote or refuse. It does not sign or pay anything: the agents themselves run from this repository (see "Run it").
+
 | | |
 | --- | --- |
 | Vault contract | [`0xcC43630CCCec3d73481abd253887e35B83B4F75F`](https://hashscan.io/testnet/contract/0xcC43630CCCec3d73481abd253887e35B83B4F75F) |
@@ -52,7 +56,7 @@ The buyer agent's own model put fair value at 20.2 bps with a limit of 36.4 bps.
 | Agent decides and executes a DeFi action on Hedera | Done | Underwriter prices and signs cover; buyer pays the premium; vault settles and pays the claim. Transactions above. |
 | README covers setup, architecture and how it decides | Done | "Run it", "Architecture", "How the agents decide" |
 | Reacts to live data | Done | Coinbase spot and one-minute candles, Chainlink feed on Hedera, read on every quote |
-| Guardrails | Done | Off-chain limits in `src/underwriter.mjs`; on-chain solvency check in `buyCover` |
+| Guardrails | Done | Off-chain limits in `assess()` in `src/pricing.mjs`; on-chain solvency check in `buyCover` |
 | HCS audit trail | Done | Topic `0.0.11759412`, every quote, refusal, payment and settlement |
 | More than one agent | Done | Underwriter, buyer and keeper; the first two negotiate over HTTP |
 | Agent pays for its own data over x402 | Done | Buyer pays 0.05 HBAR per risk-feed call, settled by the x402.org facilitator |
@@ -116,14 +120,15 @@ buyer agent ──POST /quote──▶ underwriter agent ──reads──▶ Co
 | Piece | File |
 | --- | --- |
 | Vault contract (collateral, policies, settlement) | `contracts/BackstopVault.sol` |
-| Underwriter decision logic and guardrails | `src/underwriter.mjs` |
-| Pricing model | `src/pricing.mjs` |
+| Underwriter agent: market view, judgement layer, signed quote | `src/underwriter.mjs` |
+| Pricing model, rule book and guardrails (`assess()`, no I/O) | `src/pricing.mjs` |
 | Buyer agent | `src/buyer.mjs` |
 | Quote API (402 handshake), keeper, dashboard API | `src/server.mjs` |
 | x402 risk feed (seller route and buyer client) | `src/x402.mjs` |
 | LLM judgement layer for both agents | `src/brain.mjs` |
 | HCS audit trail | `src/audit.mjs` |
 | Dashboard | `web/index.html` |
+| The dashboard's backend-free mode: reads state from the mirror node, previews quotes | `web/chain.mjs` |
 | Demo video recorder (drives the real dashboard) | `video/` |
 
 `tachi/` is a separate, unfinished port of the same market to Tachi (an EVM on Bitcoin Signet). It passes an offline test and has never been deployed, so it is not part of this submission.
