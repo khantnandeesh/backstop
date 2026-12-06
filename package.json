@@ -11,6 +11,7 @@
     "start": "node src/server.mjs",
     "buyer": "node src/buyer.mjs",
     "local": "node scripts/local.mjs",
+    "publish-site": "bash scripts/publish.sh",
     "test": "node --test"
   },
   "dependencies": {
