@@ -4,6 +4,17 @@
 
 Built for ETHGlobal Agentic Markets 2026.
 
+## Live on Hedera testnet
+
+| | |
+| --- | --- |
+| Vault contract | [`0xcC43630CCCec3d73481abd253887e35B83B4F75F`](https://hashscan.io/testnet/contract/0xcC43630CCCec3d73481abd253887e35B83B4F75F) |
+| Underwriter agent | [`0.0.11759393`](https://hashscan.io/testnet/account/0.0.11759393) |
+| Buyer agent | [`0.0.11759409`](https://hashscan.io/testnet/account/0.0.11759409) |
+| Decision log (HCS topic) | [`0.0.11759412`](https://hashscan.io/testnet/topic/0.0.11759412) |
+| First policy opened | [`0x05d438dd…`](https://hashscan.io/testnet/transaction/0x05d438dd0ce35ea63d4fd326ecd3988f23fcff2d4eca5d9b7a0b32e0db6bfb21) |
+| First x402 payment (risk feed, 0.05 HBAR) | `0.0.9185802@1796545952.177887924` |
+
 ## The problem
 
 An agent that holds or owes a volatile asset between "decide" and "settle" carries price risk it cannot get rid of. A treasury agent holding HBAR for a USD-denominated invoice due in ten minutes, or an agent that has promised to deliver a token it has not bought yet, can only hope the price holds. Humans hedge that with options desks. Agents have nothing that works at their size (a few dollars) and their time scale (minutes).
@@ -15,6 +26,7 @@ Two autonomous agents trade a price-lock policy:
 1. The **buyer agent** has a task ("protect 50 HBAR against HBAR/USD falling for the next 10 minutes"). It asks the underwriter for a quote over HTTP.
 2. The **underwriter agent** reads the live price, recent volatility, the on-chain oracle and the vault's book, decides whether to take the risk and at what price, and answers `402 Payment Required` with a signed quote.
 3. The buyer checks the offer against its own model, verifies on-chain that the quote was signed by the vault's underwriter key and that the vault holds enough free collateral to pay, then pays the premium by calling `buyCover` on the vault. That transaction opens the policy and locks the collateral.
+   Before asking for a quote, the buyer also buys the underwriter's **risk feed** (basis, volatility, indicative rates) for 0.05 HBAR over x402 on Hedera.
 4. At expiry a **keeper** calls `settle`. The contract reads the Chainlink feed on Hedera and pays the claim to the buyer straight from the vault. No one can withhold a payout, and anyone can call `settle`.
 
 Cover is sold on HBAR/USD, BTC/USD and ETH/USD (the Chainlink feeds live on Hedera testnet), collateralised and paid in HBAR.
@@ -50,6 +62,7 @@ buyer agent ──POST /quote──▶ underwriter agent ──reads──▶ Co
 | Pricing model | `src/pricing.mjs` |
 | Buyer agent | `src/buyer.mjs` |
 | Quote API (402 handshake), keeper, dashboard API | `src/server.mjs` |
+| x402 risk feed (seller route and buyer client) | `src/x402.mjs` |
 | HCS audit trail | `src/audit.mjs` |
 | Dashboard | `web/index.html` |
 
@@ -79,12 +92,14 @@ npm run buyer -- HBAR/USD put 50 600
 
 Arguments are market, side (`put` covers a fall, `call` covers a rise), notional in HBAR, duration in seconds, and optionally the strike as a percentage of the live price. Passing `101` for a put asks for cover that is already in the money and shows the underwriter refusing an oracle-lag snipe.
 
+Set `HCS_WEB=1` in `.env` if your network blocks gRPC on port 50211; the audit trail then uses the gRPC-web proxies.
+
 A local chain with a mock feed is available for development: `node scripts/local.mjs`, then run the other commands with `DOTENV_CONFIG_PATH=.env.local`.
 
 ## Limits of this prototype
 
 - One underwriter key and one vault owner. Anyone can deposit collateral, but only the owner can withdraw, so this is a single-underwriter desk and not yet a shared liquidity pool.
 - The agents' decisions are quantitative rules, not a language model. The rationale text is generated from the numbers.
-- The `402` handshake follows the x402 shape (a `402` with payment requirements, then a retry with proof in `X-PAYMENT`), but payment is a contract call rather than a facilitator-settled transfer, so it is not wire-compatible with x402 clients.
+- Two payment paths exist. The risk feed (`GET /risk/:symbol`) is genuine x402 v2 (`exact` scheme on `hedera:testnet`, settled in HBAR through the x402.org facilitator). The quote endpoint borrows the same shape (a `402` with payment requirements, then a retry with proof in `X-PAYMENT`), but its payment is the `buyCover` contract call, so that endpoint is not wire-compatible with generic x402 clients.
 - Settlement uses the feed's latest answer at the time `settle` is called, not the exact answer at the expiry second.
 - Not audited. Testnet only.
