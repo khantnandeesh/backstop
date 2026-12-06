@@ -4,7 +4,7 @@
 
 Built for ETHGlobal Agentic Markets 2026.
 
-![Backstop dashboard on Hedera testnet: live price against the on-chain oracle, two settled policies with claims paid, and the agents' activity feed](docs/dashboard.png)
+![Backstop dashboard on Hedera testnet: live price against the on-chain oracle, settled policies with the underwriter's reasoning, and the agents' activity feed](docs/dashboard.png)
 
 ## Live on Hedera testnet
 
