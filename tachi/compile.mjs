@@ -9,7 +9,7 @@ const src = fs.readFileSync(new URL("./contracts/BackstopTachi.sol", import.meta
 const input = {
   language: "Solidity",
   sources: { "BackstopTachi.sol": { content: src } },
-  settings: { optimizer: { enabled: true, runs: 200 }, viaIR: true, evmVersion, outputSelection: { "*": { "*": ["abi", "evm.bytecode.object"] } } },
+  settings: { optimizer: { enabled: true, runs: 1 }, viaIR: process.env.NO_IR ? false : true, evmVersion, metadata: { bytecodeHash: "none", appendCBOR: false }, outputSelection: { "*": { "*": ["abi", "evm.bytecode.object"] } } },
 };
 const out = JSON.parse(solc.compile(JSON.stringify(input)));
 const errs = (out.errors || []).filter((e) => e.severity === "error");

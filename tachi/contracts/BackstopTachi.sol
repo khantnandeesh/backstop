@@ -125,21 +125,37 @@ contract BackstopVaultBTC {
         bytes32 rationale; // hash of the underwriter agent's decision record
     }
 
+    // Leaner than the Hedera vault's Policy: start, premium and rationale are only in the
+    // CoverBought event. A deploy on Tachi must fit in 1,000,000 gas, so storage is kept small.
     struct Policy {
         address buyer;
         address feed;
         bool isPut;
         bool settled;
-        uint64 start;
         uint64 expiry;
         uint256 notional;
-        uint256 premium;
         uint256 maxPayout;
         int256 strike;
         int256 settlePrice;
         uint256 payout;
-        bytes32 rationale;
     }
+
+    error NotOwner();
+    error CollateralLocked();
+    error TransferFailed();
+    error NotQuoteBuyer();
+    error QuoteExpired();
+    error FeedNotAllowed();
+    error NonceUsed();
+    error BadQuote();
+    error BadSignature();
+    error PremiumNotPaid();
+    error InsufficientCollateral();
+    error AlreadySettled();
+    error NotExpired();
+    error BadOraclePrice();
+    error PayoutFailed();
+    error BadSigLength();
 
     IERC20 public immutable token;
     address public immutable owner;
@@ -149,7 +165,6 @@ contract BackstopVaultBTC {
     mapping(uint256 => bool) public nonceUsed;
     mapping(address => bool) public feedAllowed;
 
-    event Deposited(address indexed from, uint256 amount);
     event Withdrawn(address indexed to, uint256 amount);
     event FeedSet(address indexed feed, bool allowed);
     event CoverBought(
@@ -172,42 +187,38 @@ contract BackstopVaultBTC {
         underwriter = _underwriter;
     }
 
-    /// @notice Add collateral. The caller must have approved the vault first.
-    function deposit(uint256 amount) external {
-        require(token.transferFrom(msg.sender, address(this), amount), "pull failed");
-        emit Deposited(msg.sender, amount);
-    }
-
+    /// @notice Collateral is the vault's token balance: fund it with a plain token transfer.
+    ///         Only the owner can take out what is not locked.
     function withdraw(uint256 amount) external {
-        require(msg.sender == owner, "not owner");
-        require(token.balanceOf(address(this)) >= locked + amount, "collateral locked");
-        require(token.transfer(owner, amount), "transfer failed");
+        if (!(msg.sender == owner)) revert NotOwner();
+        if (!(token.balanceOf(address(this)) >= locked + amount)) revert CollateralLocked();
+        if (!(token.transfer(owner, amount))) revert TransferFailed();
         emit Withdrawn(owner, amount);
     }
 
     function setFeed(address feed, bool allowed) external {
-        require(msg.sender == owner, "not owner");
+        if (!(msg.sender == owner)) revert NotOwner();
         feedAllowed[feed] = allowed;
         emit FeedSet(feed, allowed);
     }
 
-    function quoteDigest(Quote calldata q) public view returns (bytes32) {
+    function quoteDigest(Quote calldata q) internal view returns (bytes32) {
         return keccak256(abi.encode(block.chainid, address(this), q));
     }
 
     /// @notice Buyer accepts a signed quote by paying the premium (pulled with transferFrom).
     function buyCover(Quote calldata q, bytes calldata sig) external returns (uint256 id) {
-        require(msg.sender == q.buyer, "not quote buyer");
-        require(block.timestamp <= q.validUntil, "quote expired");
-        require(feedAllowed[q.feed], "feed not allowed");
-        require(!nonceUsed[q.nonce], "nonce used");
-        require(q.strike > 0 && q.duration > 0 && q.maxPayout > 0, "bad quote");
-        require(_recover(quoteDigest(q), sig) == underwriter, "bad signature");
+        if (!(msg.sender == q.buyer)) revert NotQuoteBuyer();
+        if (!(block.timestamp <= q.validUntil)) revert QuoteExpired();
+        if (!(feedAllowed[q.feed])) revert FeedNotAllowed();
+        if (!(!nonceUsed[q.nonce])) revert NonceUsed();
+        if (!(q.strike > 0 && q.duration > 0 && q.maxPayout > 0)) revert BadQuote();
+        if (!(_recover(quoteDigest(q), sig) == underwriter)) revert BadSignature();
         nonceUsed[q.nonce] = true;
 
-        require(token.transferFrom(msg.sender, address(this), q.premium), "premium not paid");
+        if (!(token.transferFrom(msg.sender, address(this), q.premium))) revert PremiumNotPaid();
         locked += q.maxPayout;
-        require(token.balanceOf(address(this)) >= locked, "insufficient collateral");
+        if (!(token.balanceOf(address(this)) >= locked)) revert InsufficientCollateral();
 
         id = policies.length;
         uint64 expiry = uint64(block.timestamp) + q.duration;
@@ -217,15 +228,12 @@ contract BackstopVaultBTC {
                 feed: q.feed,
                 isPut: q.isPut,
                 settled: false,
-                start: uint64(block.timestamp),
                 expiry: expiry,
                 notional: q.notional,
-                premium: q.premium,
                 maxPayout: q.maxPayout,
                 strike: q.strike,
                 settlePrice: 0,
-                payout: 0,
-                rationale: q.rationale
+                payout: 0
             })
         );
         emit CoverBought(id, q.buyer, q.feed, q.isPut, q.notional, q.premium, q.maxPayout, q.strike, expiry, q.rationale);
@@ -234,10 +242,10 @@ contract BackstopVaultBTC {
     /// @notice Permissionless settlement against the feed once the policy has expired.
     function settle(uint256 id) external returns (uint256 payout) {
         Policy storage p = policies[id];
-        require(!p.settled, "already settled");
-        require(block.timestamp >= p.expiry, "not expired");
+        if (!(!p.settled)) revert AlreadySettled();
+        if (!(block.timestamp >= p.expiry)) revert NotExpired();
         (, int256 price, , , ) = IAggregatorV3(p.feed).latestRoundData();
-        require(price > 0, "bad oracle price");
+        if (!(price > 0)) revert BadOraclePrice();
 
         payout = payoutAt(p.isPut, p.notional, p.strike, price);
         if (payout > p.maxPayout) payout = p.maxPayout;
@@ -246,7 +254,7 @@ contract BackstopVaultBTC {
         p.settlePrice = price;
         p.payout = payout;
         locked -= p.maxPayout;
-        if (payout > 0) require(token.transfer(p.buyer, payout), "payout failed");
+        if (payout > 0) if (!(token.transfer(p.buyer, payout))) revert PayoutFailed();
         emit CoverSettled(id, price, payout, msg.sender);
     }
 
@@ -265,12 +273,8 @@ contract BackstopVaultBTC {
         return policies.length;
     }
 
-    function freeCollateral() external view returns (uint256) {
-        return token.balanceOf(address(this)) - locked;
-    }
-
     function _recover(bytes32 digest, bytes calldata sig) internal pure returns (address) {
-        require(sig.length == 65, "bad sig length");
+        if (!(sig.length == 65)) revert BadSigLength();
         bytes32 r = bytes32(sig[0:32]);
         bytes32 s = bytes32(sig[32:64]);
         uint8 v = uint8(sig[64]);
