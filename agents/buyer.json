@@ -1,0 +1,14 @@
+{
+  "type": "https://eips.ethereum.org/EIPS/eip-8004#registration-v1",
+  "name": "Backstop Buyer",
+  "description": "Treasury agent that hedges price risk on positions it holds or owes. Buys the underwriter's risk feed over x402, checks quotes against its own model, verifies the vault's solvency on-chain, then pays the premium.",
+  "services": [],
+  "x402Support": true,
+  "active": true,
+  "registrations": [],
+  "backstop": {
+    "network": "hedera:testnet",
+    "account": "0.0.11759409",
+    "evmAddress": "0xeD1bf9eFF553b7EA9fe60f8Ca715716B3a370E89"
+  }
+}

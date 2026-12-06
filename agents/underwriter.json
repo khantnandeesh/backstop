@@ -1,0 +1,20 @@
+{
+  "type": "https://eips.ethereum.org/EIPS/eip-8004#registration-v1",
+  "name": "Backstop Underwriter",
+  "description": "Sells short-dated price cover (puts and calls on HBAR/USD, BTC/USD, ETH/USD) to other agents. Prices risk from live price, realised volatility, on-chain oracle lag and its own book. Collateral and claims are held by the BackstopVault contract on Hedera.",
+  "services": [
+    { "name": "quote", "endpoint": "POST /quote", "description": "Returns HTTP 402 with a signed cover quote; pay by calling buyCover on the vault." },
+    { "name": "risk-feed", "endpoint": "GET /risk/{symbol}", "description": "Basis, volatility and indicative rates. Paid per call over x402 (HBAR, hedera:testnet)." }
+  ],
+  "x402Support": true,
+  "active": true,
+  "registrations": [],
+  "supportedTrust": ["crypto-economic"],
+  "backstop": {
+    "network": "hedera:testnet",
+    "vault": "0xcC43630CCCec3d73481abd253887e35B83B4F75F",
+    "account": "0.0.11759393",
+    "evmAddress": "0x42F3695e0fCaaeceA765a5352b217907Db63B333",
+    "auditTopic": "0.0.11759412"
+  }
+}
