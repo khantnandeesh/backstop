@@ -17,7 +17,8 @@ Built for ETHGlobal Agentic Markets 2026.
 | Decision log (HCS topic) | [`0.0.11759412`](https://hashscan.io/testnet/topic/0.0.11759412) |
 | First policy opened | [`0x05d438dd…`](https://hashscan.io/testnet/transaction/0x05d438dd0ce35ea63d4fd326ecd3988f23fcff2d4eca5d9b7a0b32e0db6bfb21) |
 | First claim paid by the vault | [`0xba71787c…`](https://hashscan.io/testnet/transaction/0xba71787ce8359d319a00c84a459fb0d3cf672606a21dc8ecde03fc9572a11a86) |
-| First x402 payment (risk feed, 0.05 HBAR) | [`0.0.9185802@1796545952.177887924`](https://hashscan.io/testnet/transaction/0.0.9185802@1796545952.177887924) |
+| First x402 payment (risk feed, 0.05 HBAR) | [`0.0.9185802@1796545952.177887924`](https://hashscan.io/testnet/transaction/0.0.9185802@1796545952.177887924). Account `0.0.9185802` is the x402.org facilitator, which submits and pays the fee for the transfer the buyer signed. |
+| First policy priced with the LLM risk officer | [#2, bought `0x6e417cc2…`](https://hashscan.io/testnet/transaction/0x6e417cc29fc8781641adbf274a88a9a4d6889a8b33b97be9b07e01b28f5b629e), [settled `0xa91fd492…`](https://hashscan.io/testnet/transaction/0xa91fd492d29cf63299a604b52692c164fa16f06342c1c7a58749ab744ca2ae67) |
 
 ### Check it yourself
 
@@ -38,6 +39,12 @@ Three entries from it, unedited:
 
 The first two show the desk losing a little on its first policy: it charged 0.0114 for cover that was already 25 bps in the money against a stale feed, the feed did not update, and it paid 0.0125. That outcome is the kind of history the LLM risk officer is given.
 
+And it used it. This is the quote for policy #2 (sequence 24 in the topic), the first one made with the judgement layer on. The risk officer was Gemini 2.5 Flash:
+
+> **underwriter, quote:** QUOTE put 5 on HBAR/USD, 120s, strike 0.0488400: live 0.0488400 vs on-chain oracle 0.0487035 (basis 28.0 bps); vol 97.4% (calm); P(oracle updates before expiry) 24.9%; fair 22.9 bps; loading x1.21 (margin 15.0%, skew 0.3%, utilisation 0.3%, stress 0.0%, risk officer +5.0%); premium 0.0138 (27.6 bps), max payout 0.50. Risk officer: The oracle is significantly stale at 577 seconds and currently shows a price 28 basis points below the strike. If the oracle remains stale for the short 120-second duration, this put would be immediately in the money for the buyer. While the model accounts for this with a 1.155 proposed loading, the recent HBAR/USD put payout of 1.05x premium earned suggests this kind of risk is slightly underpriced, warranting an additional 0.05 adjustment.
+
+The buyer agent's own model put fair value at 20.2 bps with a limit of 36.4 bps. Its LLM read the underwriter's reasoning, judged the cover worth 27.6 bps, and paid. The feed stayed stale and the vault paid a claim of 0.0140 against the 0.0138 premium: the extra loading was right in direction and still too small.
+
 ## Hedera "Smartest DeFi Agent": requirement by requirement
 
 | Requirement or bonus | Status | Evidence |
@@ -50,7 +57,7 @@ The first two show the desk losing a little on its first policy: it charged 0.01
 | More than one agent | Done | Underwriter, buyer and keeper; the first two negotiate over HTTP |
 | Agent pays for its own data over x402 | Done | Buyer pays 0.05 HBAR per risk-feed call, settled by the x402.org facilitator |
 | Agent identity (ERC-8004) | Done | agentIds 522 and 521, cards in `agents/` |
-| LLM reasoning in the decision | Built, not yet run against the live API | `src/brain.mjs`; see "Limits" |
+| LLM reasoning in the decision | Done | Both agents; first live policy is #2 (quote above, HCS sequence 24). `src/brain.mjs` |
 | Independent counterparties | Not built | Both agents are run by this team. This shows the mechanism, not demand. |
 | Mainnet | Not built | Testnet only |
 
@@ -91,7 +98,7 @@ Each agent decides in three layers, and a later layer can never undo an earlier 
 
 1. **Hard guardrails (code).** Limits on notional, duration, collateral share per policy, net exposure per market, and the oracle-lag snipe test. A request that fails one is declined with the reason. The buyer's equivalents are the signer check, the vault solvency check and a hard price limit.
 2. **Pricing model (code).** The oracle-aware fair value and the book-aware loading described above. This produces a proposed premium.
-3. **Judgement (LLM, optional).** With `ANTHROPIC_API_KEY` set (Claude, through the official SDK; `GEMINI_API_KEY` selects Gemini instead), an LLM risk officer reviews the proposal with the full situation: the request, both prices and the basis between them, both volatility windows, the book, and how the desk's last eight settled policies turned out (premium earned against claim paid). It can decline, or move the loading by between -0.10 and +0.50; the code clamps anything outside that range. Its reasoning is appended to the rationale and sent to the buyer. The buyer has the same layer: inside its hard price limit, an LLM decides whether the cover is worth buying for the task at hand, and it reads the underwriter's reasoning when it does. See `src/brain.mjs`.
+3. **Judgement (LLM, optional).** With `ANTHROPIC_API_KEY` set (Claude, through the official SDK), or with Gemini through either `GEMINI_API_KEY` or a Vertex AI service account (`GOOGLE_APPLICATION_CREDENTIALS`), an LLM risk officer reviews the proposal with the full situation: the request, both prices and the basis between them, both volatility windows, the book, and how the desk's last eight settled policies turned out (premium earned against claim paid). It can decline, or move the loading by between -0.10 and +0.50; the code clamps anything outside that range. Its reasoning is appended to the rationale and sent to the buyer. The buyer has the same layer: inside its hard price limit, an LLM decides whether the cover is worth buying for the task at hand, and it reads the underwriter's reasoning when it does. See `src/brain.mjs`.
 
 Without an API key the agents run on layers 1 and 2 alone, and the rationale text is generated from the numbers. If the model call fails or is refused, the agent logs that and falls back to the same two layers.
 
@@ -117,6 +124,9 @@ buyer agent ──POST /quote──▶ underwriter agent ──reads──▶ Co
 | LLM judgement layer for both agents | `src/brain.mjs` |
 | HCS audit trail | `src/audit.mjs` |
 | Dashboard | `web/index.html` |
+| Demo video recorder (drives the real dashboard) | `video/` |
+
+`tachi/` is a separate, unfinished port of the same market to Tachi (an EVM on Bitcoin Signet). It passes an offline test and has never been deployed, so it is not part of this submission.
 
 ## Run it
 
@@ -153,15 +163,18 @@ A local chain with a mock feed is available for development: `node scripts/local
 This project was built with Claude Code (Anthropic) during the event; every commit carries a `Co-Authored-By` trailer.
 
 - **Written by Claude:** essentially all code in this repository. That is the Solidity vault, both agents, the pricing model, the x402 and HCS integrations, the dashboard, the scripts, the tests and this README. Claude also proposed the product idea after surveying the tracks and other public entries, and ran the testnet deployment and transactions from a cloud session using throwaway testnet keys.
-- **Done by the team:** chose the hackathon and set the goal and constraints, approved the direction, funded the testnet accounts, created the repository, ran and recorded the demo, and submitted.
-- **At runtime:** pricing and guardrails are deterministic code. The optional Claude risk officer may decline a quote or move the loading within -0.10 to +0.50 and cannot lift a guardrail.
+- **Done by the team:** chose the hackathon and set the goal and constraints, approved the direction, funded the testnet accounts, created the repository, supplied the model credentials, directed the dashboard redesign, narrated the demo video, and submitted.
+- **The demo video:** the picture is one real-time take of the live dashboard, driven by a script Claude wrote (`video/demo.mjs`) using the recorder from [claude-walkthrough-video](https://github.com/Hamza-Akhtar008/claude-walkthrough-video) (MIT). Nothing is sped up. The voice is a team member's.
+- **The dashboard:** written by Claude, then reworked following the [unslop](https://github.com/heydamir/unslop) skill by Damir Sokolovsky (CC BY 4.0).
+- **At runtime:** pricing and guardrails are deterministic code. The optional LLM risk officer (Claude or Gemini; the live runs used Gemini 2.5 Flash) may decline a quote or move the loading within -0.10 to +0.50 and cannot lift a guardrail.
 
 All commits are from 6 December 2026. Nothing in this repository existed before the event.
 
 ## Limits of this prototype
 
 - One underwriter key and one vault owner. Anyone can deposit collateral, but only the owner can withdraw, so this is a single-underwriter desk and not yet a shared liquidity pool.
-- The transactions listed above were made by the agents running on guardrails and the pricing model only. The Claude judgement layer has been exercised against a stub of the Messages API, not yet against the live API.
+- Policies #0 and #1 were made by the agents running on guardrails and the pricing model only. From policy #2 on, the LLM judgement layer was live, on Gemini 2.5 Flash. The Claude path uses the same prompts and bounds but has only been exercised against a stub of the Messages API.
+- Both agents are run by this team, so the trades show the mechanism working and say nothing about demand. On the first three policies the desk paid out slightly more than it earned (0.0428 against 0.0426 HBAR).
 - Two payment paths exist. The risk feed (`GET /risk/:symbol`) is genuine x402 v2 (`exact` scheme on `hedera:testnet`, settled in HBAR through the x402.org facilitator). The quote endpoint borrows the same shape (a `402` with payment requirements, then a retry with proof in `X-PAYMENT`), but its payment is the `buyCover` contract call, so that endpoint is not wire-compatible with generic x402 clients.
 - Settlement uses the feed's latest answer at the time `settle` is called, not the exact answer at the expiry second.
 - Not audited. Testnet only.
