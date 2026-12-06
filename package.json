@@ -1,0 +1,23 @@
+{
+  "name": "backstop",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Backstop: price-lock insurance market between AI agents on Hedera",
+  "scripts": {
+    "compile": "node scripts/compile.mjs",
+    "keys": "node scripts/keys.mjs",
+    "deploy": "node scripts/deploy.mjs",
+    "start": "node src/server.mjs",
+    "buyer": "node src/buyer.mjs",
+    "local": "node scripts/local.mjs"
+  },
+  "dependencies": {
+    "@hashgraph/sdk": "^2.81.0",
+    "dotenv": "^18.0.10",
+    "ethers": "^6.17.0",
+    "express": "^5.3.0",
+    "ganache": "^7.9.2",
+    "solc": "^0.8.28"
+  }
+}
