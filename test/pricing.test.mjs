@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { blackScholes, fairValue, payoffFraction, realisedVol, normCdf } from "../src/pricing.mjs";
+import { blackScholes, fairValue, payoffFraction, realisedVol, normCdf, assess, POLICY } from "../src/pricing.mjs";
 
 test("normCdf is symmetric and bounded", () => {
   assert.ok(Math.abs(normCdf(0) - 0.5) < 1e-6);
@@ -45,4 +45,33 @@ test("longer cover and higher volatility cost more", () => {
 test("realised volatility of a flat series is zero", () => {
   assert.equal(realisedVol([1, 1, 1, 1, 1], 60), 0);
   assert.equal(realisedVol([1, 1.01], 60), null);
+});
+
+const market = (live, oracle) => ({ live, oracle: { price: oracle }, sigma: 0.9, regime: "calm", deviation: 0.005 });
+const book = { free: 6, collateral: 6, locked: 0, exposure: {} };
+const ask = { symbol: "HBAR/USD", side: "put", notional: 5, durationSec: 300, strikePct: 100 };
+
+test("assess quotes an at-the-money cover and loads the fair value", () => {
+  const a = assess(ask, market(0.05, 0.05), book);
+  assert.equal(a.ok, true);
+  assert.equal(a.maxPayout, 0.5);
+  assert.ok(a.loading > 1 + POLICY.margin, "skew and utilisation add to the margin");
+});
+
+test("assess refuses cover that is already winning against the stale oracle", () => {
+  // Live has run 50 bps above the feed's last answer, so a put struck at live is 50 bps in the money on-chain.
+  const a = assess(ask, market(0.05025, 0.05), book);
+  assert.equal(a.ok, false);
+  assert.match(a.reason, /oracle-lag snipe/);
+});
+
+test("assess will not lock more than a quarter of free collateral in one policy", () => {
+  const a = assess({ ...ask, notional: 20 }, market(0.05, 0.05), book);
+  assert.equal(a.ok, false);
+  assert.match(a.reason, /free collateral/);
+});
+
+test("assess rejects sizes and durations outside the rule book", () => {
+  assert.equal(assess({ ...ask, notional: POLICY.maxNotional + 1 }, market(1, 1), book).ok, false);
+  assert.equal(assess({ ...ask, durationSec: POLICY.maxDuration + 1 }, market(1, 1), book).ok, false);
 });
