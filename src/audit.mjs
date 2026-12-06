@@ -8,6 +8,9 @@ export async function initAudit() {
     client = process.env.HCS_WEB ? (await import(new URL("../node_modules/@hashgraph/sdk/lib/client/WebClient.js", import.meta.url).href)).default.forTestnet() : sdk.Client.forTestnet();
     client.setOperator(process.env.HEDERA_ACCOUNT_ID, sdk.PrivateKey.fromStringECDSA(process.env.UNDERWRITER_KEY.replace(/^0x/, "")));
     topicId = process.env.HCS_TOPIC_ID;
+    // Start the counter from what is already on the topic (latest sequence number on the mirror node).
+    const last = await fetch(`https://testnet.mirrornode.hedera.com/api/v1/topics/${topicId}/messages?order=desc&limit=1`).then((r) => r.json()).catch(() => null);
+    count = last?.messages?.[0]?.sequence_number || 0;
   } catch (e) { failed = e.message; client = null; }
 }
 export async function audit(entry) {
