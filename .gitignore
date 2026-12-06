@@ -5,3 +5,7 @@ node_modules
 build
 *.log
 data-*.json
+
+# demo video working files
+video/clips/
+video/node_modules/
