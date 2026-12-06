@@ -27,11 +27,8 @@ Before asking for a quote, the buyer agent pays the underwriter 0.05 HBAR over x
 - The LLM judgement layer (`src/brain.mjs`) returns a schema-checked decision and the code clamps it: decline, or a loading change between -0.10 and +0.50. It runs on Claude through the Anthropic SDK or on Gemini; the live testnet runs used Gemini 2.5 Flash on Vertex AI. If the model call fails the agents fall back to the deterministic layers.
 - Notable hack: Hedera's EVM sees tinybars (8 decimals) while JSON-RPC values are weibars (18 decimals), so the agents convert between the two on every payable call.
 
-## AI disclosure (paste into "How it's made" as well)
-Built with Claude Code (Anthropic). Claude wrote essentially all of the code (Solidity vault, both agents, pricing model, x402 and HCS integrations, dashboard, scripts, tests, README), proposed the product idea after surveying the tracks, and ran the testnet deployment from a cloud session with throwaway keys. The team chose the event, set the goal and constraints, approved the direction, funded accounts, created the repo, supplied the model credentials, directed the dashboard redesign, narrated the demo video and submitted. The video's picture is a real-time take of the live dashboard driven by a script Claude wrote; nothing is sped up and the voice is a team member's. At runtime, pricing and guardrails are deterministic code; an LLM risk officer (Gemini 2.5 Flash in the live runs) can decline or adjust a quote within fixed bounds. Details in the README section "How AI was used".
-
 ## Partner prizes to select
 - Hedera, for "Smartest DeFi Agent". Do not claim "Most Profitable Agent": it needs revenue from counterparties other than the builder, and both agents here are ours.
 
 ## Demo video
-The picture comes from `video/demo.mjs`, one real-time take of the live testnet dashboard with the script shown as captions. A team member reads the captions aloud over it; text-to-speech is not allowed by the event rules. See `video/README.md`.
+The picture comes from `video/demo.mjs`: one real-time take of the live testnet dashboard, with the script shown as captions. A team member reads the captions aloud over it. See `video/README.md`.

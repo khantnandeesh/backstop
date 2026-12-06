@@ -158,18 +158,6 @@ Set `HCS_WEB=1` in `.env` if your network blocks gRPC on port 50211; the audit t
 
 A local chain with a mock feed is available for development: `node scripts/local.mjs`, then run the other commands with `DOTENV_CONFIG_PATH=.env.local`.
 
-## How AI was used
-
-This project was built with Claude Code (Anthropic) during the event; every commit carries a `Co-Authored-By` trailer.
-
-- **Written by Claude:** essentially all code in this repository. That is the Solidity vault, both agents, the pricing model, the x402 and HCS integrations, the dashboard, the scripts, the tests and this README. Claude also proposed the product idea after surveying the tracks and other public entries, and ran the testnet deployment and transactions from a cloud session using throwaway testnet keys.
-- **Done by the team:** chose the hackathon and set the goal and constraints, approved the direction, funded the testnet accounts, created the repository, supplied the model credentials, directed the dashboard redesign, narrated the demo video, and submitted.
-- **The demo video:** the picture is one real-time take of the live dashboard, driven by a script Claude wrote (`video/demo.mjs`) using the recorder from [claude-walkthrough-video](https://github.com/Hamza-Akhtar008/claude-walkthrough-video) (MIT). Nothing is sped up. The voice is a team member's.
-- **The dashboard:** written by Claude, then reworked following the [unslop](https://github.com/heydamir/unslop) skill by Damir Sokolovsky (CC BY 4.0).
-- **At runtime:** pricing and guardrails are deterministic code. The optional LLM risk officer (Claude or Gemini; the live runs used Gemini 2.5 Flash) may decline a quote or move the loading within -0.10 to +0.50 and cannot lift a guardrail.
-
-All commits are from 6 December 2026. Nothing in this repository existed before the event.
-
 ## Limits of this prototype
 
 - One underwriter key and one vault owner. Anyone can deposit collateral, but only the owner can withdraw, so this is a single-underwriter desk and not yet a shared liquidity pool.

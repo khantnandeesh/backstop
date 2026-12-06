@@ -96,10 +96,17 @@ await say("The underwriter agent watches two prices: the live market, and the Ch
 await c.zoom(null, 1);
 
 // 1. A normal purchase.
+// The "Hedge a fall" preset strikes at the live price. When the market has run ahead of the feed, that
+// cover is already deep in the money against the stale answer and the underwriter rightly refuses it as a
+// snipe. So this request strikes about 15 bps above the feed's last answer: a little in the money, and
+// quotable. The strike field moves in steps of 0.1%.
+const { price: live, oracle } = (await state()).market;
+const strikePct = Math.min(101, Math.max(99, Math.round(((oracle * 1.0015) / live) * 1000) / 10));
 await setField("#f-duration", COVER_SECONDS);
+await setField("#f-strike", strikePct);
 let t0 = Date.now();
 await say(`A buyer agent wants to protect 5 HBAR against a fall for the next ${COVER_SECONDS} seconds.`, 300);
-await c.click(preset("Hedge a fall"));
+await c.click("#run-btn");
 await c.zoom("#feed", 1.45);
 await event(t0, (e) => e.agent === "buyer" && e.kind === "x402");
 await say("First it pays the underwriter 0.05 HBAR over x402 for its risk data. A real Hedera payment.");
