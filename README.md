@@ -10,6 +10,8 @@ Built for ETHGlobal Agentic Markets 2026.
 
 Dashboard: https://khantnandeesh.github.io/backstop/
 
+Landing page: https://khantnandeesh.github.io/backstop/landing/
+
 That page has no backend. It reads the vault, the Chainlink feeds, the contract's events and the agents' HCS decision log from the Hedera mirror node in your browser, so what it shows is the chain's state at that moment. Its form runs the underwriter's guardrails and pricing model on live data and tells you what the agent would quote or refuse. It does not sign or pay anything: the agents themselves run from this repository (see "Run it").
 
 | | |
@@ -127,6 +129,7 @@ buyer agent ──POST /quote──▶ underwriter agent ──reads──▶ Co
 | HCS audit trail | `src/audit.mjs` |
 | Dashboard | `web/index.html` |
 | The dashboard's backend-free mode: reads state from the mirror node, previews quotes | `web/chain.mjs` |
+| Landing page (React, built with Vite). Its animated demo uses the [Stageshow](https://benji.org/stageshow) kit by Benji Taylor, MIT, copied into `landing/kit/` | `landing/` |
 | Demo video recorder (drives the real dashboard) | `video/` |
 
 `tachi/` is a separate, unfinished port of the same market to Tachi (an EVM on Bitcoin Signet). It passes an offline test and has never been deployed, so it is not part of this submission.
