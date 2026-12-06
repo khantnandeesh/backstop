@@ -1,0 +1,252 @@
+/* Adapted from the Stageshow dark-hero example (MIT, see ../kit/LICENSE). */
+.bd .ss-stage {
+  overflow: hidden;
+  background: #09090b;
+  /* The one lit colour is the dashboard's oracle teal */
+  --ss-success-soft: rgb(0 168 136 / 0.16);
+  --ss-success-text: #35cfae;
+}
+
+/* The window inset top and left, off the right and the bottom */
+.bd-win {
+  position: absolute;
+  top: 48px;
+  left: 48px;
+  /* Off the right by a little: the columns end inside the stage, so only
+     the window's empty margin is cut */
+  width: 744px;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 0 0 1px rgb(255 255 255 / 0.06);
+}
+
+.bd .ss-stage[data-layout='compact'] .bd-win {
+  left: 16px;
+  width: 326px;
+}
+
+.bd-side {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding: 14px 10px;
+}
+
+.bd-nav {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: var(--ss-radius-sm);
+}
+
+.bd-nav[data-active] {
+  background: var(--ss-ink-1);
+}
+
+.bd-body {
+  min-height: 460px;
+  padding: 22px 66px 0 26px;
+  background: var(--ss-surface);
+}
+
+.bd .ss-stage[data-layout='compact'] .bd-body {
+  padding: 18px 16px 0;
+}
+
+.bd-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.bd-title {
+  margin: 0;
+  color: var(--ss-text-strong);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.bd-vault {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ss-text);
+  font-size: 12px;
+}
+
+.bd-list {
+  border-top: 1px solid var(--ss-line-faint);
+}
+
+.bd-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 92px 58px;
+  align-items: center;
+  gap: 16px;
+  height: 62px;
+  border-bottom: 1px solid var(--ss-line-faint);
+  white-space: nowrap;
+}
+
+.bd .ss-stage[data-layout='compact'] .bd-row {
+  grid-template-columns: minmax(0, 1fr) 84px 52px;
+  gap: 10px;
+}
+
+.bd-lines {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  min-width: 0;
+}
+
+.bd-msg {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow: hidden;
+  color: var(--ss-text-strong);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.bd-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 16px;
+  color: var(--ss-text);
+  font-size: 12px;
+}
+
+/* 12px icons in a 16px line: whole pixels, no half-pixel hop as rows move */
+.bd-meta__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.bd-meta svg {
+  color: var(--ss-icon-faint);
+}
+
+.bd-when {
+  color: var(--ss-text-faint);
+}
+
+.bd .ss-stage[data-layout='compact'] .bd-when {
+  display: none;
+}
+
+/* Current moves to the new row once it's Ready: one fades out, one in */
+.bd-tag {
+  padding: 1px 7px;
+  border: 1px solid var(--ss-line);
+  border-radius: var(--ss-radius-pill);
+  color: var(--ss-text);
+  font-size: 10.5px;
+  font-weight: 500;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+  /* Its row is pushed down as the new deploy opens above: a layer of its
+     own keeps the word from stepping inside its outline */
+  will-change: transform;
+}
+
+.bd-tag[data-on] {
+  opacity: 1;
+}
+
+.bd .ss-stage[data-layout='compact'] .bd-tag {
+  display: none;
+}
+
+.bd-badge {
+  justify-self: start;
+}
+
+
+.bd-badge .ss-spinner {
+  flex-shrink: 0;
+}
+
+.bd-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* The old row's Ready is quiet, so the new one leads */
+.bd-badge--old {
+  color: var(--ss-text);
+}
+
+.bd-value {
+  justify-self: end;
+  color: var(--ss-text);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.bd-row--filler > .ss-bar:last-child {
+  justify-self: end;
+}
+
+/* Filler lines never run past their column */
+.bd-lines .ss-bar {
+  max-width: 100%;
+}
+
+.bd-mark {
+  display: grid;
+  place-items: center;
+  width: 8px;
+  height: 8px;
+}
+
+.bd-mark > * {
+  grid-area: 1 / 1;
+  transition: opacity 0.2s ease;
+}
+
+.bd-mark[data-done] .ss-spinner,
+.bd-mark:not([data-done]) .bd-dot {
+  opacity: 0;
+}
+
+/* The words stack left-aligned in one cell whose width eases. The cell
+   never clips: the word that would be cut is already gone */
+.bd-label {
+  display: grid;
+  justify-items: start;
+  transition: width 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.bd-word {
+  grid-area: 1 / 1;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.14s ease;
+}
+
+.bd-word[data-on] {
+  opacity: 1;
+  transition: opacity 0.2s ease 0.12s;
+}
+
+/* Shorter: the old word leaves, then the edge comes in */
+.bd-label[data-shrink] {
+  transition-delay: 0.1s;
+}
+
+/* Refused is said in the strong text colour, not a second lit colour */
+.bd-badge--refused {
+  color: var(--ss-text-strong);
+}
+
+/* The phone layout keeps the market and drops the strike, so the line clears the status pill */
+.bd .ss-stage[data-layout='compact'] .bd-meta__item + .bd-meta__item {
+  display: none;
+}

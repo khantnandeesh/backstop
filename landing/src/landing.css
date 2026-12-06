@@ -1,0 +1,82 @@
+:root {
+  --bg: #0d0e10;
+  --raised: #131417;
+  --line: #26292e;
+  --text: #ececee;
+  --text-2: #a3a6ad;
+  --text-3: #8a8e96;
+  --accent: #00a888;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 400 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  overflow-x: clip;
+}
+a { color: inherit; }
+a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+h1, h2, h3, p, ol, ul { margin: 0; }
+ol, ul { padding: 0; list-style: none; }
+
+.top, main, footer { max-width: 1240px; margin: 0 auto; padding-left: 32px; padding-right: 32px; }
+.top { display: flex; align-items: center; justify-content: space-between; height: 72px; }
+.brand { display: flex; align-items: center; gap: 12px; font-size: 18px; font-weight: 600; text-decoration: none; }
+.brand svg { width: 26px; height: 26px; }
+.top nav { display: flex; gap: 28px; font-size: 14px; color: var(--text-2); }
+.top nav a { text-decoration: none; }
+.top nav a:hover { color: var(--text); }
+
+.hero { display: grid; grid-template-columns: minmax(0, 1fr) 760px; gap: 56px; align-items: center; padding: 56px 0 88px; }
+.hero h1 { font-size: 48px; line-height: 1.08; font-weight: 600; letter-spacing: -0.02em; text-wrap: balance; }
+.hero-copy > p { margin-top: 20px; max-width: 46ch; color: var(--text-2); font-size: 17px; }
+.hero-copy > .note { margin-top: 20px; font-size: 13px; color: var(--text-3); }
+.cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
+.btn { display: inline-flex; align-items: center; height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: 8px; font-size: 15px; font-weight: 500; text-decoration: none; }
+.btn:hover { border-color: #3a3e45; }
+.btn:active { transform: scale(0.98); }
+.btn.primary { background: var(--text); border-color: var(--text); color: var(--bg); }
+.btn.primary:hover { background: #fff; }
+/* The demo runs to the page's right edge on wide screens */
+/* A ring, not a border: a border would make the box 2px narrower than the stage's 760px design width */
+.hero-demo { min-width: 0; border-radius: 12px; overflow: hidden; box-shadow: 0 0 0 1px var(--line); }
+
+.band { padding: 72px 0; border-top: 1px solid var(--line); }
+.band h2 { font-size: 28px; line-height: 1.2; font-weight: 600; letter-spacing: -0.01em; }
+.band h3 { font-size: 16px; font-weight: 600; }
+.band p { color: var(--text-2); }
+
+.steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 32px; margin-top: 40px; }
+.steps .n { display: block; margin-bottom: 16px; font: 500 13px/1 ui-monospace, "SF Mono", Menlo, monospace; color: var(--accent); }
+.steps p { margin-top: 8px; font-size: 15px; }
+
+.split { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 72px; }
+.split > div p { margin-top: 20px; max-width: 52ch; }
+.layers { display: grid; gap: 0; }
+.layers li { padding: 20px 0; border-top: 1px solid var(--line); }
+.layers li:first-child { padding-top: 4px; border-top: 0; }
+.layers p { margin-top: 6px; font-size: 15px; }
+
+.proof { margin-top: 32px; border-top: 1px solid var(--line); }
+.proof li { display: flex; justify-content: space-between; gap: 24px; padding: 16px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
+.proof span { color: var(--text-2); }
+.proof a { font: 400 14px/1.6 ui-monospace, "SF Mono", Menlo, monospace; text-decoration-color: #4a4e56; text-underline-offset: 3px; }
+.proof a:hover { text-decoration-color: var(--text); }
+
+footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 32px; padding-top: 32px; padding-bottom: 48px; border-top: 1px solid var(--line); font-size: 13px; color: var(--text-3); }
+
+@media (max-width: 1180px) {
+  .hero { grid-template-columns: minmax(0, 1fr); gap: 40px; padding: 32px 0 64px; }
+  .hero-demo { max-width: 760px; }
+  .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .split { grid-template-columns: minmax(0, 1fr); gap: 40px; }
+}
+@media (max-width: 640px) {
+  .top, main, footer { padding-left: 20px; padding-right: 20px; }
+  .hero h1 { font-size: 36px; }
+  .steps { grid-template-columns: minmax(0, 1fr); }
+  .band { padding: 56px 0; }
+}

@@ -1,0 +1,19 @@
+{
+  "name": "backstop-landing",
+  "private": true,
+  "type": "module",
+  "description": "Landing page for Backstop, with a product demo built on the Stageshow kit",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "lucide-react": "0.468.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.7.0",
+    "vite": "^6.4.5"
+  }
+}
