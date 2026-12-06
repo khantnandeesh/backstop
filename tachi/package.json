@@ -1,0 +1,22 @@
+{
+  "name": "backstop-tachi",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Backstop on Tachi Bitcoin Signet: agent-to-agent BTC/USD cover settled in an EVM contract on Bitcoin",
+  "scripts": {
+    "compile": "node compile.mjs",
+    "keys": "node keys.mjs",
+    "fund": "node fund.mjs",
+    "deploy": "node deploy.mjs",
+    "oracle": "node oracle.mjs",
+    "flow": "node flow.mjs",
+    "local": "node local-test.mjs"
+  },
+  "dependencies": {
+    "@noble/curves": "^2.4.0",
+    "@tachibtc/tachi-sdk-ts": "^0.3.0",
+    "@tachibtc/taurus-vault-core": "^0.4.1",
+    "bitcoinjs-lib": "^7.0.5"
+  }
+}

@@ -10,7 +10,8 @@
     "deploy": "node scripts/deploy.mjs",
     "start": "node src/server.mjs",
     "buyer": "node src/buyer.mjs",
-    "local": "node scripts/local.mjs"
+    "local": "node scripts/local.mjs",
+    "test": "node --test"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",

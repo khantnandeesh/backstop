@@ -1,0 +1,4 @@
+.env.tachi
+node_modules
+build
+*.log
