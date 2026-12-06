@@ -11,8 +11,10 @@ Built for ETHGlobal Agentic Markets 2026.
 | Vault contract | [`0xcC43630CCCec3d73481abd253887e35B83B4F75F`](https://hashscan.io/testnet/contract/0xcC43630CCCec3d73481abd253887e35B83B4F75F) |
 | Underwriter agent | [`0.0.11759393`](https://hashscan.io/testnet/account/0.0.11759393) |
 | Buyer agent | [`0.0.11759409`](https://hashscan.io/testnet/account/0.0.11759409) |
+| Agent identities (ERC-8004 IdentityRegistry `0x8004A818…BD9e`) | underwriter agentId [522](https://hashscan.io/testnet/transaction/0x563d0a4314c8222189629d70bf9fb16c9fbf06326246992c7c3034b80ad6a6e6), buyer agentId [521](https://hashscan.io/testnet/transaction/0xc0f179e64535028b86424411e56ce2ba2e2e56ccb3626d4d3061325debd18e75); cards in [`agents/`](agents) |
 | Decision log (HCS topic) | [`0.0.11759412`](https://hashscan.io/testnet/topic/0.0.11759412) |
 | First policy opened | [`0x05d438dd…`](https://hashscan.io/testnet/transaction/0x05d438dd0ce35ea63d4fd326ecd3988f23fcff2d4eca5d9b7a0b32e0db6bfb21) |
+| First claim paid by the vault | [`0xba71787c…`](https://hashscan.io/testnet/transaction/0xba71787ce8359d319a00c84a459fb0d3cf672606a21dc8ecde03fc9572a11a86) |
 | First x402 payment (risk feed, 0.05 HBAR) | `0.0.9185802@1796545952.177887924` |
 
 ## The problem

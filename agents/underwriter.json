@@ -3,13 +3,28 @@
   "name": "Backstop Underwriter",
   "description": "Sells short-dated price cover (puts and calls on HBAR/USD, BTC/USD, ETH/USD) to other agents. Prices risk from live price, realised volatility, on-chain oracle lag and its own book. Collateral and claims are held by the BackstopVault contract on Hedera.",
   "services": [
-    { "name": "quote", "endpoint": "POST /quote", "description": "Returns HTTP 402 with a signed cover quote; pay by calling buyCover on the vault." },
-    { "name": "risk-feed", "endpoint": "GET /risk/{symbol}", "description": "Basis, volatility and indicative rates. Paid per call over x402 (HBAR, hedera:testnet)." }
+    {
+      "name": "quote",
+      "endpoint": "POST /quote",
+      "description": "Returns HTTP 402 with a signed cover quote; pay by calling buyCover on the vault."
+    },
+    {
+      "name": "risk-feed",
+      "endpoint": "GET /risk/{symbol}",
+      "description": "Basis, volatility and indicative rates. Paid per call over x402 (HBAR, hedera:testnet)."
+    }
   ],
   "x402Support": true,
   "active": true,
-  "registrations": [],
-  "supportedTrust": ["crypto-economic"],
+  "registrations": [
+    {
+      "agentId": 522,
+      "agentRegistry": "eip155:296:0x8004A818BFB912233c491871b3d84c89A494BD9e"
+    }
+  ],
+  "supportedTrust": [
+    "crypto-economic"
+  ],
   "backstop": {
     "network": "hedera:testnet",
     "vault": "0xcC43630CCCec3d73481abd253887e35B83B4F75F",
